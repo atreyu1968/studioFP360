@@ -20,6 +20,7 @@ s=s.replace('__RUBRICS_SOURCE__',(root/'src/rubrics.js').read_text(encoding='utf
 s=s.replace('__UNIT_EVALUATION_SOURCE__',(root/'src/unit-evaluation.js').read_text(encoding='utf-8'),1)
 s=s.replace('__DELIVERY_SOURCE__',(root/'src/delivery.js').read_text(encoding='utf-8'),1)
 s=s.replace('__EVALUATION_AUDIT_SOURCE__',(root/'src/evaluation-audit.js').read_text(encoding='utf-8'),1)
+s=s.replace('__ACCOUNTING_DOCUMENTS_SOURCE__',(root/'src/accounting-documents.js').read_text(encoding='utf-8'),1)
 (root/'index.html').write_text(s,encoding='utf-8')
 if shutil.which('node'):
     with tempfile.TemporaryDirectory() as d:
