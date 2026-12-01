@@ -1,6 +1,12 @@
-# AulaFP360 Studio · 0.3 (versión de pruebas)
+# AulaFP360 Studio · 0.3.1 (versión de pruebas)
 
 Motor didáctico común de Administración y Gestión: elaboración, selección, distribución y evaluación de recursos digitales. Proyecto autónomo, sin dependencia de CoordinaFP ni servidor. La IA es opcional: prompts en HTML y conexión API mediante el puente de escritorio. La integración con CoordinaFP se reserva para una fase posterior.
+
+## Novedades 0.3.1
+
+- **Superación de cada RA configurable por programación**: permitir compensar CE suspensos cuando la media ponderada alcanza la nota mínima, o exigir todos sus CE superados. Las nuevas programaciones parten del modo estricto; las anteriores conservan la compensación de 0.3 salvo modificación expresa. El ajuste se guarda en la programación, también si se cambia desde Evaluación.
+- Se conserva siempre la media numérica. En modo estricto, un RA completo con un CE suspenso aparece en rojo y no superado incluso si su media es 5 o superior. Las evidencias incompletas permanecen provisionales; no se contabilizan como ceros. El detalle identifica cada CE suspenso y cada CE sin evidencia completa. Los RA superados por compensación se distinguen expresamente.
+- La recuperación recalcula el estado a partir de las notas vigentes de cada alumno. La opción de exigir todos los RA para superar el módulo sigue siendo independiente. La tabla y la exportación CSV incorporan la nota, el estado y los CE pendientes de cada RA (CSV sin colores, con estados explícitos).
 
 ## Novedades 0.3
 

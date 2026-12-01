@@ -35,3 +35,10 @@ Comprobaciones ejecutadas satisfactoriamente con `python build.py`, los tres scr
 - Escritorio: tres pruebas unitarias del puente Node (guardado atómico/copia/rechazo de JSON no válido; validación de proveedor y endpoint; solicitud y respuesta simuladas). No son una prueba de Electron ejecutándose, ni del almacenamiento del navegador.
 
 Pendiente: compilar y probar instaladores Windows/macOS/Linux; firmar/notarizar cuando corresponda; comprobar red, persistencia, recuperación de copias, vista previa, descarga y API reales dentro de Electron; probar SCORM en Campus; validar currículos oficiales y contenidos antes de utilizarlos en evaluación real. El programa no sustituye las reglas de la programación aprobada ni el juicio del docente. En HTML/SCORM offline los datos y las soluciones pueden ser manipulados. El tope o escala no equivale automáticamente a una regla administrativa de calificación.
+
+## Regresión 0.3.1: regla de superación del RA
+
+- RA1 con dos CE de igual peso (0 y 10): media 5 en ambos modos. Con compensación, superado; sin compensación, no superado, media 5,00 en rojo y CE suspenso identificado en la ficha. La regla queda almacenada en la programación.
+- Un RA incompleto con una nota de 10 en una UD se mantiene provisional y señala el CE sin evidencia. Un alumno sin entregas no recibe ceros ni suspensos ficticios.
+- Tras recuperar el CE suspenso con tope de 7, se recalcula el estado del RA como superado, conservando el historial. CSV con estado y CE pendientes; se mantienen las regresiones de HTML, SCORM, ofimática, informes y puente de escritorio.
+- Continúan pendientes las pruebas de Campus real, proveedores IA reales e instaladores de escritorio.

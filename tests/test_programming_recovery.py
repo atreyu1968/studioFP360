@@ -32,12 +32,46 @@ with sync_playwright() as pw:
     two=archive();p.evaluate('(r)=>acceptReport(r)',solve(two,'A','Alumno A'))
     assert p.evaluate("activeEvaluation().rows.find(x=>x.id==='A').ces.find(c=>c.key==='RA1 · CE1.a').grade")==0
     assert p.evaluate("activeEvaluation().rows.find(x=>x.id==='B').grade") is None
+    # RA1 has 0 and 10; numerical mean stays 5 in both policies.
+    arow="activeEvaluation().rows.find(x=>x.id==='A')"
+    ra1=arow+".ras.find(x=>x.ra==='RA1')"
+    assert p.evaluate(ra1+".grade")==5
+    assert p.evaluate(ra1+".passed")
+    assert p.evaluate("raStatus("+ra1+")")=='Superado por compensación'
+    assert p.evaluate("""()=>{let cs=[{key:'a',grade:4,weight:1,complete:true},{key:'b',grade:8,weight:1,complete:true}];let a=assessRA('RA', ['a','b'],cs,true,5,false);let b=assessRA('RA',['a','b'],cs,true,5,true);return a.grade===6&&!a.passed&&a.blocked&&b.passed&&b.grade===6}""")
+    p.evaluate("evalSet('allowFailedCE',false)")
+    assert p.evaluate("planFor('plan-test').allowFailedCE") is False
+    assert p.evaluate(ra1+".grade")==5
+    assert not p.evaluate(ra1+".passed")
+    assert p.evaluate(ra1+".complete")
+    assert not p.evaluate(arow+".passed")
+    assert p.evaluate(ra1+".failed")==['RA1 · CE1.a']
+    p.evaluate("go('evaluation');showStudent('A')")
+    assert p.locator('#modalBody .ra-grade.grade-failed').inner_text()=='5,00'
+    assert 'CE no superados: RA1 · CE1.a' in p.locator('#modalBody').inner_text()
+    p.screenshot(path=str(root/'tests/output/ra-strict.png'),full_page=True)
+    p.evaluate("$('modal').close();evalSet('scope','unit');evalSet('unitId','ud2')")
+    assert p.evaluate(ra1+".grade")==10
+    assert not p.evaluate(ra1+".complete")
+    assert p.evaluate(ra1+".pending")==['RA1 · CE1.a']
+    assert not p.evaluate(ra1+".passed")
+    p.evaluate("evalSet('scope','module')")
+    p.evaluate("evalSet('allowFailedCE',true)")
+    assert p.evaluate(ra1+".passed")
+    assert p.evaluate(arow+".passed")
+    p.evaluate("evalSet('allowFailedCE',false)")
+    assert p.evaluate("activeEvaluation().rows.find(x=>x.id==='B').ras.every(x=>!x.passed&&!x.complete&&x.grade===null&&x.failed.length===0)")
+    with p.expect_download() as di:p.evaluate('exportGrades()')
+    csv=Path(di.value.path()).read_text(encoding='utf-8-sig')
+    assert 'RA1 estado' in csv and 'No superado · CE pendientes de superar' in csv
     p.evaluate("specialModal('A')");p.locator('#specialMax').fill('7');p.evaluate("specialCreate('A',false)");assert p.evaluate('DB.project.special.studentId')=='A';assert p.evaluate('DB.project.planning.criteria')==['RA1 · CE1.a']
     p.evaluate("DB.project.stages[0].pool=['q0-1'];DB.project.stages[0].count=1")
     recovery=archive();rep=solve(recovery,'A','Alumno A');p.evaluate('(r)=>acceptReport(r)',rep)
     assert p.evaluate("activeEvaluation().rows.find(x=>x.id==='A').ces.find(c=>c.key==='RA1 · CE1.a').grade")==7
     assert p.evaluate("activeEvaluation().rows.find(x=>x.id==='A').ces.find(c=>c.key==='RA1 · CE1.a').original")==0
     assert p.evaluate("activeEvaluation().rows.find(x=>x.id==='A').passed")
+    assert p.evaluate(ra1+".passed")
+    assert p.evaluate(ra1+".failed.length")==0
     assert p.evaluate("activeEvaluation().rows.find(x=>x.id==='B').grade") is None
     assert p.evaluate("(r)=>{try{verifyReport({...r,studentId:'B'});return false}catch(e){return e.message.includes('otro alumno')}}",rep)
     p.evaluate("specialModal('B',true)");p.locator('#specialMax').fill('6');p.locator('#specialMethod').select_option('scale');p.evaluate("specialCreate('B',true)");p.evaluate("DB.project.stages[0].pool=['q0-0','q1-0'];DB.project.stages[0].count=2")
