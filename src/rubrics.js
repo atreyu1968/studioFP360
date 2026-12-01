@@ -13,3 +13,52 @@ function correctionPrompt(){let c=correctionCurrent();return 'Evalúa esta respu
 async function copyCorrectionPrompt(){try{let prompt=correctionPrompt();if(!confirm('El prompt incluye el texto de la respuesta, sin identificador del alumno. Comprueba que no contenga datos personales antes de enviarlo fuera de Studio.'))return;await navigator.clipboard.writeText(prompt);notify('Prompt copiado.')}catch(e){notify(e.message)}}
 function applyCorrectionProposal(){try{let c=correctionCurrent(),raw=$('rubricProposal').value.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''),x=JSON.parse(raw);rubricDecision(c.q,x.ratings);c.q.data.rubric.forEach((r,i)=>$('rubricLevel'+i).value=String(x.ratings[r.id]));$('rubricNote').value=typeof x.note==='string'?x.note.slice(0,20000):'';correctionSuggestion=x;notify('Propuesta aplicada. Revísala y guarda para incorporarla a la evaluación.')}catch(e){notify(e.message)}}
 async function aiCorrectResponse(){let btn=$('rubricAI'),active=correctionActive;if(!btn||btn.disabled)return;try{let prompt=correctionPrompt();if(!confirm('Se enviará la respuesta y la rúbrica al proveedor configurado ('+SETTINGS.provider+'). Verifica que no contienen datos personales. Puede tener coste. ¿Continuar?'))return;btn.disabled=true;let r=await window.studioDesktop.generate({prompt});if(active!==correctionActive||!$('rubricProposal'))return;$('rubricProposal').value=r.content;applyCorrectionProposal()}catch(e){notify(e.message)}finally{if(btn.isConnected)btn.disabled=false}}
+
+/* Teacher correction inbox: derived from verified, archived pupil reports. */
+let rubricQueueFilter={state:'pending',group:'',module:'',search:''};
+function rubricQueueRows(){
+  const rows=[];let invalid=0;
+  DB.reports.forEach((r,i)=>{
+    try{
+      const v=verifyReport(r),map=correctionMap(r,v.p),byId=new Map(v.p.items.map(q=>[q.id,q]));
+      r.lists.forEach((list,j)=>{
+        if(!['assessment','exam'].includes(v.p.stages[j].kind))return;
+        list.forEach(id=>{
+          const q=byId.get(id),answer=v.entries[j][id].answer;
+          if(q.type!=='open_response'||blank(answer))return;
+          const key=j+':'+id,corrected=Object.hasOwn(map,key);
+          rows.push({i,j,id,reportId:r.reportId,student:r.student,studentId:r.studentId,group:r.group,module:v.p.moduleCode,instrument:v.p.title,title:q.title,ra:q.ra,ce:q.ce,corrected,grade:corrected?map[key]*10:null});
+        });
+      });
+    }catch{invalid++}
+  });
+  return {rows,invalid};
+}
+function rubricQueueSet(k,v){
+  if(!['state','group','module','search'].includes(k))return;
+  rubricQueueFilter[k]=String(v);
+  const el=$('rubricQueue');if(el)el.innerHTML=renderRubricQueue();
+}
+function renderRubricQueue(){
+  const {rows,invalid}=rubricQueueRows(),f=rubricQueueFilter;
+  const filtered=rows.filter(x=>(f.state==='all'||(f.state==='corrected'?x.corrected:!x.corrected))&&(!f.group||x.group===f.group)&&(!f.module||x.module===f.module)&&(!f.search||[x.student,x.studentId,x.title,x.instrument,x.ra,x.ce].some(v=>String(v).toLocaleLowerCase('es').includes(f.search.toLocaleLowerCase('es')))));
+  const select=(key,values)=>'<option value="">Todos</option>'+values.map(v=>'<option value="'+esc(v)+'" '+(f[key]===v?'selected':'')+'>'+esc(v)+'</option>').join('');
+  return `<h2>Bandeja de correcciones por rúbrica</h2><p><b>${rows.filter(x=>!x.corrected).length}</b> pendientes · <b>${rows.filter(x=>x.corrected).length}</b> corregidas</p><p class="muted">Solo respuestas evaluables no vacías; las entregas inválidas se revisan en el registro. ${invalid?'Entregas inválidas: '+invalid+'.':''}</p>
+  <div class="grid"><label>Estado<select onchange="rubricQueueSet('state',this.value)"><option value="pending" ${f.state==='pending'?'selected':''}>Pendientes</option><option value="corrected" ${f.state==='corrected'?'selected':''}>Corregidas</option><option value="all" ${f.state==='all'?'selected':''}>Todas</option></select></label><label>Grupo<select onchange="rubricQueueSet('group',this.value)">${select('group',[...new Set(rows.map(x=>x.group))].sort())}</select></label><label>Módulo<select onchange="rubricQueueSet('module',this.value)">${select('module',[...new Set(rows.map(x=>x.module))].sort())}</select></label><label>Buscar alumno, actividad o CE<input value="${esc(f.search)}" onchange="rubricQueueSet('search',this.value)"></label></div>
+  <div class="tablewrap"><table><thead><tr><th>Alumno / grupo</th><th>Instrumento</th><th>Actividad · RA / CE</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${filtered.map(x=>`<tr><td>${esc(x.student)}<br><small>${esc(x.group)}</small></td><td>${esc(x.instrument)}</td><td>${esc(x.title)}<br><small>${esc(x.ra+' · '+x.ce)}</small></td><td>${x.corrected?fmtGrade(x.grade)+'/10':'Pendiente'}</td><td><button onclick="openCorrection(${x.i},${x.j},${js(x.id)})">${x.corrected?'Revisar':'Corregir'}</button> ${x.corrected?`<button onclick="rubricHistory(${x.i},${x.j},${js(x.id)})">Historial</button>`:''}</td></tr>`).join('')}</tbody></table></div>${filtered.length?'':empty('No hay respuestas con estos filtros.')}<p class="muted">La calificación solo cambia al guardar una corrección docente.</p>`;
+}
+function rubricHistory(i,j,id){
+  try{
+    const c=correctionContext(i,j,id),h=DB.corrections?.[c.r.reportId]?.[c.key]||[];
+    modal('Historial de corrección · '+c.q.title,`<p>${esc(c.r.student)} · ${esc(c.q.ra+' · '+c.q.ce)}</p>${h.map((x,k)=>{
+      let grade;try{grade=rubricDecision(c.q,x.ratings)*10}catch{return '<div class="step">Registro inválido.</div>'}
+      return `<div class="step"><b>Revisión ${k+1} · ${fmtGrade(grade)}/10 ${k===h.length-1?'· Vigente':''}</b><p>${esc(x.teacher)} · ${esc(x.at)} · ${esc(x.method)}</p><ul>${c.q.data.rubric.map(r=>`<li>${esc(r.label)}: ${esc(x.ratings[r.id])}/10 · ${esc(r.levels.find(l=>l.points===x.ratings[r.id])?.description||'')}</li>`).join('')}</ul><p style="white-space:pre-wrap">${esc(x.note)}</p></div>`
+    }).join('')}<button onclick="exportRubricHistory(${i},${j},${js(id)})">Exportar historial JSON</button>`);
+  }catch(e){notify(e.message)}
+}
+function exportRubricHistory(i,j,id){
+  try{
+    const c=correctionContext(i,j,id),history=clone(DB.corrections?.[c.r.reportId]?.[c.key]||[]);
+    dl('correccion-'+safeName(c.r.reportId)+'-'+safeName(id)+'-'+j+'.json',JSON.stringify({format:'aulafp360-rubric-history',schemaVersion:'1.0',packageId:c.r.packageId,reportId:c.r.reportId,student:c.r.student,studentId:c.r.studentId,group:c.r.group,activity:id,stage:j,ra:c.q.ra,ce:c.q.ce,prompt:c.q.prompt,answer:c.answer,rubric:c.q.data.rubric,reference:c.q.data.reference,history},null,2));
+  }catch(e){notify(e.message)}
+}
