@@ -51,8 +51,16 @@ with sync_playwright() as pw:
         report=json.loads(Path(di.value.path()).read_text());q.close()
         assert report['summary']['grade'] is None and report['summary']['pending']==1 and report['supervision']['final']
         assert p.evaluate('(r)=>acceptReport(r)',report)=='aceptado';assert p.evaluate('verifyReport(DB.reports.at(-1)).result.pending')==1
+        assert p.evaluate('rubricQueueRows().rows.length===1 && !rubricQueueRows().rows[0].corrected')
+        p.evaluate("go('evaluation')"); assert p.locator('#rubricQueue').get_by_role('button',name='Corregir',exact=True).count()==1
         p.evaluate("openCorrection(DB.reports.length-1,0,'razonamiento1')");p.locator('#rubricLevel0').select_option('10');p.locator('#rubricLevel1').select_option('5');p.locator('#rubricNote').fill('Correcto, parcialmente claro.');p.get_by_role('button',name='Guardar corrección').click();assert p.evaluate('verifyReport(DB.reports.at(-1)).result.grade')==8
         assert p.evaluate('verifyReport(DB.reports.at(-1)).result.pending')==0
+        assert p.evaluate('rubricQueueRows().rows[0].corrected && rubricQueueRows().rows[0].grade===8')
+        p.evaluate("rubricQueueSet('state','corrected')");p.locator('#rubricQueue').get_by_role('button',name='Historial').click()
+        assert p.get_by_text('Revisión 1 · 8/10 · Vigente',exact=False).count()==1
+        with p.expect_download() as hdl:p.get_by_role('button',name='Exportar historial JSON').click()
+        audit=json.loads(Path(hdl.value.path()).read_text());assert audit['history'][0]['ratings']=={'a':10,'b':5} and audit['reportId']==report['reportId']
+        p.evaluate("$('modal').close()")
         assert p.evaluate('verifyReport(DB.reports.at(-1)).rawResult.grade') is None
         p.evaluate("DB.evaluation.module='DEMO';DB.evaluation.group='DEMO';DB.evaluation.selected=[DB.instruments.at(-1).packageId]");assert p.evaluate('activeEvaluation().rows[0].grade')==8
     assert not errors,errors
