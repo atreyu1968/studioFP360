@@ -79,3 +79,16 @@ La versión HTML no necesita Python ni Node para utilizarse; solo se emplean par
 Repositorio: https://github.com/atreyu1968/studioFP360. La aplicación ejecutable en navegador se distribuye como `index.html`; las fuentes y los ensayos permiten reproducirla. No publiques proyectos o informes personales, bancos privados, credenciales ni datos del alumnado. No utilices push --force para actualizar el repositorio.
 
 Consulta `docs/VALIDACION.md` para el alcance real de los ensayos y las limitaciones. Versión de pruebas, no producción certificada.
+
+
+### Bandeja de corrección y lotes de IA (rama de desarrollo)
+
+En **Evaluación e informes → Bandeja de correcciones por rúbrica**, filtra por módulo, grupo o alumno y pulsa **Preparar lote IA**. Esta opción requiere la aplicación de escritorio y el proveedor configurado en Configuración. El HTML docente permite seguir corrigiendo manualmente.
+
+- Se pueden seleccionar hasta 20 respuestas pendientes por ejecución. Se envía una petición por respuesta, secuencialmente. Verifica antes los textos y la autorización del proveedor: aunque no se envían los nombres ni identificadores como campos, el texto libre puede contener datos personales.
+- El contador muestra peticiones realizadas, propuestas y errores, así como tokens de entrada/salida cuando el proveedor devuelve ambos datos. No calcula euros ni garantiza un coste máximo.
+- El botón de detención interrumpe nuevos envíos después de la petición en curso; un error del proveedor también detiene el lote. El reintento es manual.
+- Revisa cada propuesta, ajusta niveles u observaciones si procede y guarda. La nota permanece pendiente hasta ese guardado. El historial conserva proveedor y modelo cuando la propuesta procede de un lote. No se modifican los informes originales.
+- Las propuestas sin guardar permanecen únicamente durante la sesión. Crear otro lote puede descartarlas, previa confirmación. Las correcciones guardadas se conservan en el espacio de trabajo.
+
+Validación: la prueba de integración `python tests/test_settings_rubrics.py` utiliza una API simulada; la prueba del puente de escritorio `npm run test:desktop` comprueba la lectura de metadatos de consumo. No se requiere contratar una API para estas pruebas.
