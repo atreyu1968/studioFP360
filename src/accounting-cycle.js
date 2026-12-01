@@ -23,7 +23,7 @@ function cycleModel(seed,month,tax=7,profile='profit',config=null){
  let state=seed>>>0;const rand=n=>{state^=state<<13;state^=state>>>17;state^=state<<5;return(state>>>0)%n},eur=n=>n*100,amount=(min,steps)=>eur(min+rand(steps)*50),fmt=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(n/100);
  const company='Comercial Atlántico '+seed+', S. L. (ficticia)',supplier='Suministros Teide, S. L. (ficticia)',customer='Comercio Anaga, S. L. (ficticia)';
  const opt=config===null?null:cycleOptions(config.count,tax,config.selected),loss=profile==='loss'||profile==='mixed'&&seed%2===0;
- const bank=amount(10000,40)+(opt?eur(opt.count*1500):0),inventory=amount(1200,12),equipment=amount(2400,20),purchase=amount(1500,20)+(opt&&loss?eur(6000):0),sale=loss?amount(400,12):amount(3200,30)+(opt?eur(6000):0),service=amount(150,6),endInv=inventory+amount(200,6),dep=Math.round(equipment/60),vat=n=>Math.round(n*tax/100);
+ const bank=amount(10000,40)+(opt?eur(opt.count*1500)+seed%100000:0),inventory=amount(1200,12),equipment=amount(2400,20),purchase=amount(1500,20)+(opt&&loss?eur(6000):0),sale=loss?amount(400,12):amount(3200,30)+(opt?eur(6000):0),service=amount(150,6),endInv=inventory+amount(200,6),dep=Math.round(equipment/60),vat=n=>Math.round(n*tax/100);
  const moves=[],steps=[],balances=new Map(),deferredAdjustments=[],row=(code,d=0,h=0)=>[code,d,h],date=d=>month+'-'+String(d).padStart(2,'0'),last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5,7),0)).getUTCDate();
  const get=code=>balances.get(code)||{d:0,h:0},net=code=>get(code).d-get(code).h;
  function post(title,prompt,day,lines,feedback,docs=[]){
@@ -49,46 +49,46 @@ function cycleModel(seed,month,tax=7,profile='profit',config=null){
  const saleDoc=(d,n,concept)=>document('factura_emitida',d,n,company,customer,concept);
  for(const key of opt.selected){
  if(key==='discount'){
-  const d=day(),base=amount(300,8),discount=10,netBase=base-Math.round(base*discount/100);
+  const d=day(),base=amount(300,8)+seed%1000,discount=10,netBase=base-Math.round(base*discount/100);
   post('Compra con descuento comercial','Compra a crédito por '+fmt(base)+' antes de un descuento comercial del 10 % en factura; IGIC '+tax+' % sobre la base neta.',d,[row('600',netBase),row('4727',vat(netBase)),row('400',0,netBase+vat(netBase))],'El descuento en factura reduce directamente el precio de adquisición.',[purchaseDoc(d,base,'Compra con descuento comercial',discount)]);
  }else if(key==='returns'){
-  const d=day(),base=amount(400,8),returned=Math.round(base/4),reference=ref();
+  const d=day(),base=amount(400,8)+seed%1000,returned=Math.round(base/4),reference=ref();
   post('Compra objeto de devolución','Compra a crédito por '+fmt(base)+' más IGIC '+tax+' %.',d,[row('600',base),row('4727',vat(base)),row('400',0,base+vat(base))],'Se reconoce la compra y su deuda.',[purchaseDoc(d,base,'Compra objeto de devolución')]);
   const d2=day(),v=vat(returned);
   post('Devolución de compra','Se devuelve una cuarta parte de la compra anterior, base '+fmt(returned)+'; factura rectificativa por dicha base más IGIC. No hay devolución de dinero: disminuye la deuda.',d2,[row('400',returned+v),row('608',0,returned),row('4727',0,v)],'La devolución reduce la deuda y rectifica el impuesto soportado.',[document('factura_rectificativa_recibida',d2,returned,supplier,company,'Devolución de mercaderías','pago',reference)]);
  }else if(key==='advances'){
-  const d=day(),advance=amount(100,5),base=advance*3,v=vat(advance),fullVat=vat(base),refA=ref();
+  const d=day(),advance=amount(100,5)+seed%1000,base=advance*3,v=vat(advance),fullVat=vat(base),refA=ref();
   post('Anticipo a proveedor','Entrega por banco un anticipo de '+fmt(advance)+' más IGIC '+tax+' %, por una futura compra.',d,[row('407',advance),row('4727',v),row('572',0,advance+v)],'El anticipo es un activo y el impuesto se registra al devengo simulado.',[{...purchaseDoc(d,advance,'Factura de anticipo'),condicion:'contado_transferencia'}]);
   const d2=day();
   post('Aplicación del anticipo','Compra definitiva por '+fmt(base)+' de base, incluido el anticipo anterior. Aplica el anticipo y el IGIC ya registrado; queda pendiente el resto. Cuota total redondeada menos cuota anticipada.',d2,[row('600',base),row('4727',fullVat-v),row('407',0,advance),row('400',0,base-advance+fullVat-v)],'Se cancela el anticipo sin duplicar la cuota soportada.',[support('Factura definitiva simplificada con anticipo',d2,'Proveedor: '+supplier+'\nBase total: '+fmt(base)+'\nCuota total IGIC: '+fmt(fullVat)+'\nAnticipo previo: '+refA+' · base '+fmt(advance)+' · IGIC '+fmt(v)+'\nImporte pendiente: '+fmt(base-advance+fullVat-v))]);
  }else if(key==='effects'){
-  const d=day(),b=amount(200,6),v=vat(b);
+  const d=day(),b=amount(200,6)+seed%1000,v=vat(b);
   post('Compra con posterior efecto','Compra a crédito por '+fmt(b)+' más IGIC '+tax+' %.',d,[row('600',b),row('4727',v),row('400',0,b+v)],'Primero nace la deuda comercial.',[purchaseDoc(d,b,'Compra a crédito')]);
   post('Aceptación de efecto a pagar','Se acepta un efecto comercial por la totalidad de la última factura de compra.',day(),[row('400',b+v),row('401',0,b+v)],'La deuda se reclasifica; no se produce otro gasto.');
-  const d2=day(),a=amount(200,6),w=vat(a);
+  const d2=day(),a=amount(200,6)+seed%1000,w=vat(a);
   post('Venta con posterior efecto','Venta a crédito por '+fmt(a)+' más IGIC '+tax+' %.',d2,[row('430',a+w),row('700',0,a),row('4777',0,w)],'Primero nace el derecho de cobro.',[saleDoc(d2,a,'Venta a crédito')]);
   post('Efecto comercial a cobrar','El cliente acepta un efecto por la totalidad de la última factura de venta.',day(),[row('431',a+w),row('430',0,a+w)],'Se reclasifica el derecho de cobro.');
  }else if(key==='payroll'){
-  const gross=eur(1500),worker=eur(100),employer=eur(450),ret=eur(150),salary=gross-worker-ret;
+  const gross=eur(1500)+seed%30000,worker=Math.round(gross/15),employer=Math.round(gross*.3),ret=Math.round(gross*.1),salary=gross-worker-ret;
   const d=day();post('Devengo de nómina','Datos didácticos ya calculados: bruto '+fmt(gross)+', Seguridad Social trabajador '+fmt(worker)+', empresa '+fmt(employer)+', retención IRPF '+fmt(ret)+'. Nómina pendiente de pago. Usa 4751 para retenciones.',d,[row('640',gross),row('642',employer),row('476',0,worker+employer),row('4751',0,ret),row('465',0,salary)],'Se reconocen el gasto bruto, la cotización empresarial y todas las obligaciones. No son tipos legales calculados.',[support('Resumen de nómina simulada',d,'Empleado ficticio A\nDevengos brutos: '+fmt(gross)+'\nSeguridad Social trabajador: '+fmt(worker)+'\nRetención IRPF: '+fmt(ret)+'\nSeguridad Social empresa: '+fmt(employer)+'\nPendiente de pago. Importes facilitados como datos del ejercicio.')]);
   post('Pago de nómina','Se abona por banco el líquido de la nómina anterior; las obligaciones fiscales y sociales quedan pendientes.',day(),[row('465',salary),row('572',0,salary)],'Se cancela únicamente la remuneración pendiente.');
  }else if(key==='withholding'){
-  const b=amount(300,6),v=vat(b),ret=Math.round(b*.15),d=day();
+  const b=amount(300,6)+seed%1000,v=vat(b),ret=Math.round(b*.15),d=day();
   post('Factura profesional con retención','Servicio profesional pendiente de pago: base '+fmt(b)+', IGIC '+tax+' % y retención didáctica del 15 % de la base. Usa 4751 para retenciones.',d,[row('623',b),row('4727',v),row('4751',0,ret),row('410',0,b+v-ret)],'El acreedor recibe el importe neto de retención.',[support('Factura profesional simplificada',d,'Profesional ficticio A\nBase: '+fmt(b)+'\nIGIC ('+tax+' %): '+fmt(v)+'\nRetención didáctica (15 %): '+fmt(ret)+'\nImporte pendiente: '+fmt(b+v-ret))]);
  }else if(key==='loan'){
-  const principal=eur(4000),repayment=eur(500),interest=eur(40);
+  const principal=eur(4000)+seed%50000,repayment=Math.round(principal/8),interest=Math.round(principal/100);
   post('Préstamo bancario','Se recibe en banco un préstamo a corto plazo de '+fmt(principal)+'.',day(),[row('572',principal),row('520',0,principal)],'La financiación no es ingreso.');
   post('Amortización parcial de préstamo','Se pagan por banco '+fmt(repayment)+' de principal y '+fmt(interest)+' de intereses.',day(),[row('520',repayment),row('662',interest),row('572',0,repayment+interest)],'Solo los intereses son gasto.');
  }else if(key==='accrual'){
-  const premium=eur(1200),deferred=eur(1100);
+  const premium=eur(1200)+seed%12000*12,deferred=premium-Math.round(premium/12);
   post('Seguro anual','Se paga por banco una prima anual de '+fmt(premium)+'. Para el supuesto, no está sujeta a IGIC. Corresponde a doce meses desde este periodo.',day(),[row('625',premium),row('572',0,premium)],'Se registra inicialmente la prima en gastos.');
   day();deferredAdjustments.push(()=>post('Periodificación del seguro','Al cierre mensual quedan once meses de cobertura futura por '+fmt(deferred)+'. Registra el ajuste de periodificación.',last,[row('480',deferred),row('625',0,deferred)],'Se traslada a activo el gasto todavía no devengado.'));
  }else if(key==='impairment'){
-  const d=day(),b=amount(300,6),v=vat(b),gross=b+v,loss=Math.round(gross*.5);
+  const d=day(),b=amount(300,6)+seed%1000,v=vat(b),gross=b+v,loss=Math.round(gross*.5);
   post('Venta con riesgo de cobro','Venta a crédito por '+fmt(b)+' más IGIC '+tax+' %; permanece pendiente.',d,[row('430',gross),row('700',0,b),row('4777',0,v)],'Se reconoce el derecho de cobro.',[saleDoc(d,b,'Venta con riesgo de cobro')]);
   day();deferredAdjustments.push(()=>post('Deterioro del crédito comercial','Al cierre se estima una pérdida de valor individualizada del 50 % del derecho de cobro de la operación «Venta con riesgo de cobro», sin baja del crédito ni modificación del IGIC.',last,[row('694',loss),row('490',0,loss)],'El deterioro minora el valor neto del crédito, sin cancelarlo.'));
  }else if(key==='fixed'){
-  const d=day(),b=amount(700,10),v=vat(b);
+  const d=day(),b=amount(700,10)+seed%1000,v=vat(b);
   post('Adquisición de mobiliario','Se adquiere mobiliario por '+fmt(b)+' más IGIC '+tax+' %, a pagar a corto plazo. No entra en funcionamiento hasta el mes siguiente; no se amortiza este mes.',d,[row('216',b),row('4727',v),row('523',0,b+v)],'Se reconoce inmovilizado y deuda específica, no compra de mercaderías.',[purchaseDoc(d,b,'Adquisición de mobiliario')]);
  }}
  for(let i=0;i<opt.extra;i++){
