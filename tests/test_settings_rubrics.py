@@ -57,7 +57,7 @@ with sync_playwright() as pw:
         assert p.evaluate('verifyReport(DB.reports.at(-1)).result.pending')==0
         assert p.evaluate('rubricQueueRows().rows[0].corrected && rubricQueueRows().rows[0].grade===8')
         p.evaluate("rubricQueueSet('state','corrected')");p.locator('#rubricQueue').get_by_role('button',name='Historial').click()
-        assert p.get_by_text('Revisión 1 · 8/10 · Vigente',exact=False).count()==1
+        assert p.get_by_text('Revisión 1 · 8,00/10 · Vigente',exact=False).count()==1
         with p.expect_download() as hdl:p.get_by_role('button',name='Exportar historial JSON').click()
         audit=json.loads(Path(hdl.value.path()).read_text());assert audit['history'][0]['ratings']=={'a':10,'b':5} and audit['reportId']==report['reportId']
         p.evaluate("$('modal').close()")
