@@ -7,7 +7,7 @@ const deliveryKey=(p,pkg,student=null)=>JSON.stringify([p.id,pkg,student]);
 function deliveryHistory(p,pkg,student=null){const x=deliveryStore()[student===null?'schedules':'incidents'][deliveryKey(p,pkg,student)];return Array.isArray(x)?x:[]}
 function deliveryLast(h,k){return [...h].reverse().find(x=>x?.kind===k)}
 function deliveryRecord(p,pkg,student,kind,data){const d=deliveryStore(),key=deliveryKey(p,pkg,student),map=student===null?d.schedules:d.incidents,h=deliveryHistory(p,pkg,student);map[key]=[...h,{kind,...data,at:Date.now(),teacher:SETTINGS.teacherName||'Docente'}];persist()}
-function deliverySchedule(p,pkg,student){const base=deliveryLast(deliveryHistory(p,pkg),'schedule')||{},ext=deliveryLast(deliveryHistory(p,pkg,student),'extension');return{open:Number.isFinite(base.open)?base.open:null,due:Number.isFinite(ext?.due)?ext.due:Number.isFinite(base.due)?base.due:null}}
+function deliverySchedule(p,pkg,student){const base=deliveryLast(deliveryHistory(p,pkg),'schedule')||{},ext=deliveryLast(deliveryHistory(p,pkg,student),'extension');return{open:Number.isFinite(base.open)?base.open:null,due:Number.isFinite(ext?.due)?Math.max(ext.due,Number.isFinite(base.due)?base.due:ext.due):Number.isFinite(base.due)?base.due:null}}
 function deliveryArrival(r){const d=deliveryStore();return Object.hasOwn(d.arrivals,r.reportId)&&Number.isFinite(d.arrivals[r.reportId])?d.arrivals[r.reportId]:null}
 function deliveryRegisterArrival(r){const d=deliveryStore();if(!Object.hasOwn(d.arrivals,r.reportId))d.arrivals[r.reportId]=Date.now()}
 function deliveryReportState(p,pkg,student,r){
@@ -33,6 +33,7 @@ function deliveryAlternative(p,pkg,student,decision){
  if(!source)return null;
  const a=deliveryActual(p,source.packageId,student);
  if(!a?.accepted||a.report.reportId!==decision.sourceReport||a.verified.result.pending)return null;
+ const roster=rosterFor(p.id).find(x=>x.id===student);if(roster&&norm(roster.name)!==norm(a.report.student))return null;
  const keys=packageKeys(pkg),rr=keys.map(k=>a.verified.result.rr.find(c=>c.key===k));
  if(rr.some(c=>!c||c.grade===null||c.pending))return null;
  return{rr:clone(rr),source:source.title,reportId:a.report.reportId};
@@ -96,7 +97,7 @@ function deliveryIncidentSave(pkg,student,action){try{
  deliveryRecord(p,pkg,student,kind,data);$('modal').close();render();notify('Incidencia registrada.');
  }catch(e){notify(e.message)}}
 let deliveryFilter='pending',deliveryPage=0;
-function deliveryRows(a){if(!a.plan)return[];return a.rows.flatMap(st=>a.ps.map(x=>({st,x,s:deliveryState(a.plan,x,st.id)})))}
+function deliveryRows(a){if(!a.plan)return[];return a.rows.flatMap(st=>a.ps.map(x=>{let s=deliveryState(a.plan,x,st.id);if(!s.resolved&&(!s.actual||s.actual.state==='Entrega fuera de plazo rechazada')&&!s.actual?.invalid){const keys=packageKeys(x),covered=keys.length>0&&keys.every(k=>{const c=st.ces.find(z=>z.key===k);return c?.complete&&(c.history?.some(h=>h.accepted)||c.equivalence||c.cumulative&&c.cumulative.unitId!==x.planning?.unitId)});if(covered)s={...s,state:'CE resueltos mediante recuperación o evidencia posterior',resolved:true}}return{st,x,s}}))}
 function deliveryFilterSet(v){deliveryFilter=v;deliveryPage=0;render()}
 function deliveryPageSet(n){deliveryPage=Math.max(0,n);render()}
 function renderDelivery(a){
@@ -114,9 +115,9 @@ function deliverySnapshot(a){const e=DB.evaluation,p=a.plan;return{format:'aulaf
 function deliveryExport(){try{const a=activeEvaluation();if(!a.plan)throw Error('Selecciona programación.');if(!confirm('El registro contiene datos personales del alumnado y calificaciones. Guárdalo de forma segura. ¿Exportar?'))return;dl('registro-entregas-'+safeName(a.plan.moduleCode)+'-'+safeName(a.plan.group)+'.json',JSON.stringify(deliverySnapshot(a),null,2))}catch(e){notify(e.message)}}
 function deliveryClose(){try{
  const a=activeEvaluation(),p=a.plan;if(!p||!rosterFor(p.id).length||!a.ps.length||!a.rows.length)throw Error('Registra alumnado y selecciona instrumentos.');
- if(a.rows.some(r=>!r.complete||r.conflict))throw Error('Hay evaluaciones provisionales o incidencias de identidad. Resuelve los CE antes de cerrar.');
+ if(a.rows.some(r=>!r.complete||r.conflict)||deliveryRows(a).some(v=>!v.s.resolved))throw Error('Hay evaluaciones provisionales o entregas sin resolver. Resuelve los CE y las incidencias antes de cerrar.');
  const selected=new Set([...a.ps,...a.extras].map(x=>x.packageId));
- if(DB.reports.some(r=>selected.has(r.packageId)&&r.group===p.group&&!p.special&&(()=>{try{verifyReport(r);return false}catch{return true}})()))throw Error('Hay informes inválidos.');
+ if(DB.reports.some(r=>selected.has(r.packageId)&&r.group===p.group&&(()=>{try{verifyReport(r);return false}catch{return true}})()))throw Error('Hay informes inválidos.');
  if(!confirm('Se guardará una instantánea histórica del cálculo y de las incidencias, incluso entregas ausentes resueltas mediante recuperación. No bloquea cambios posteriores ni sustituye el acta oficial. ¿Registrar cierre?'))return;
  const snap=deliverySnapshot(a),d=deliveryStore(),key=JSON.stringify([p.id,snap.scope,snap.scope==='unit'?snap.unitId:snap.scope==='period'?snap.period:'']);
  const prior=Array.isArray(d.closures[key])?d.closures[key]:[];d.closures[key]=[...prior,snap];persist();dl('cierre-evaluacion-'+safeName(p.moduleCode)+'-'+safeName(p.group)+'.json',JSON.stringify(snap,null,2));notify('Instantánea de cierre registrada y exportada.');
