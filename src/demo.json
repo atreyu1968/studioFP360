@@ -15,7 +15,7 @@
       "author": "Material ficticio de demostración",
       "license": "Demostración técnica",
       "version": "1.0",
-      "prompt": "Registra la compra a crédito. Utiliza las cuentas 600, 472 (subcuenta didáctica de IGIC soportado) y 400, según el plan de cuentas del supuesto.",
+      "prompt": "Registra la compra a crédito. Utiliza las cuentas 600, 4727 (IGIC soportado) y 400, según el plan de cuentas del supuesto.",
       "hints": [
         "Revisa los datos de partida y las instrucciones."
       ],
@@ -38,7 +38,7 @@
               0
             ],
             [
-              "472",
+              "4727",
               105,
               0
             ],
@@ -209,7 +209,7 @@
       "author": "Material ficticio de demostración",
       "license": "Demostración técnica",
       "version": "1.0",
-      "prompt": "Las cuentas presentan: 572 saldo deudor 3.380 €, 600 deudor 1.500 €, 472 deudor 105 €, 626 deudor 15 €, 100 acreedor 5.000 €. Comprueba la igualdad.",
+      "prompt": "Las cuentas presentan: 572 saldo deudor 3.380 €, 600 deudor 1.500 €, 4727 deudor 105 €, 626 deudor 15 €, 100 acreedor 5.000 €. Comprueba la igualdad.",
       "hints": [
         "Revisa los datos de partida y las instrucciones."
       ],
