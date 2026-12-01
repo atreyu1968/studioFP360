@@ -14,7 +14,12 @@ with sync_playwright() as pw:
   if typ=='journal':
    ans=q.evaluate('bank.get(S.lists[current][idx]).data.accepted[0]'); inputs=q.locator('[data-answer]');print('journal fields',inputs.count(), 'answer',ans)
    for i,row in enumerate(ans):
+    if i>=2:q.get_by_role('button',name='+ Añadir línea',exact=True).click()
     for k,v in enumerate(row):inputs.nth(i*3+k).fill(str(v))
+   assert q.locator('#acctState').inner_text()=='Asiento cuadrado'
+   q.get_by_role('button',name='Plan de cuentas',exact=True).click()
+   q.locator('#acctSearch').fill('IGIC')
+   assert '4727' in q.locator('#acctPlanList').inner_text()
   else:
    data=q.evaluate('bank.get(S.lists[current][idx]).data.fields');inputs=q.locator('[data-answer]')
    for i,f in enumerate(data):
