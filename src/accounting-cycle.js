@@ -24,7 +24,7 @@ function cycleModel(seed,month,tax=7,profile='profit',config=null){
  const company='Comercial Atlántico '+seed+', S. L. (ficticia)',supplier='Suministros Teide, S. L. (ficticia)',customer='Comercio Anaga, S. L. (ficticia)';
  const opt=config===null?null:cycleOptions(config.count,tax,config.selected),loss=profile==='loss'||profile==='mixed'&&seed%2===0;
  const bank=amount(10000,40)+(opt?eur(opt.count*1500):0),inventory=amount(1200,12),equipment=amount(2400,20),purchase=amount(1500,20)+(opt&&loss?eur(6000):0),sale=loss?amount(400,12):amount(3200,30)+(opt?eur(6000):0),service=amount(150,6),endInv=inventory+amount(200,6),dep=Math.round(equipment/60),vat=n=>Math.round(n*tax/100);
- const moves=[],steps=[],balances=new Map(),row=(code,d=0,h=0)=>[code,d,h],date=d=>month+'-'+String(d).padStart(2,'0'),last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5,7),0)).getUTCDate();
+ const moves=[],steps=[],balances=new Map(),deferredAdjustments=[],row=(code,d=0,h=0)=>[code,d,h],date=d=>month+'-'+String(d).padStart(2,'0'),last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5,7),0)).getUTCDate();
  const get=code=>balances.get(code)||{d:0,h:0},net=code=>get(code).d-get(code).h;
  function post(title,prompt,day,lines,feedback,docs=[]){
   lines=lines.filter(r=>r[1]||r[2]);
@@ -32,6 +32,7 @@ function cycleModel(seed,month,tax=7,profile='profit',config=null){
   for(const [code,d,h] of lines){const v=get(code);balances.set(code,{d:v.d+d,h:v.h+h})}
   const op={type:'journal',title,prompt:date(day)+' · '+prompt,day,lines,feedback,docs};moves.push(op);steps.push(op)
  }
+ const support=(kind,day,details)=>({tipo:'cycle_support',fecha:date(day),numero:'SIM-'+seed+'-'+String(steps.length+1).padStart(2,'0'),concepto:kind,details,empresa:company});
  const document=(tipo,day,base,emisor,receptor,concepto,sentido='pago',referencia='')=>({tipo,fecha:date(day),numero:'SIM-'+seed+'-'+String(steps.length+1).padStart(2,'0'),emisor,receptor,concepto,base:base/100,tax,dto:0,condicion:'credito',sentido,referencia});
  post('Apertura','Saldos iniciales: bancos '+fmt(bank)+', mercaderías '+fmt(inventory)+', equipos informáticos '+fmt(equipment)+'. Sin deudas ni amortización previa. El patrimonio inicial corresponde al capital.',1,[row('572',bank),row('300',inventory),row('217',equipment),row('100',0,bank+inventory+equipment)],'Los activos se cargan y el capital se abona por el total.');
  post('Compra de mercaderías','Factura de compra a crédito por '+fmt(purchase)+' de base más IGIC del '+tax+' %.',3,[row('600',purchase),row('4727',vat(purchase)),row('400',0,purchase+vat(purchase))],'La compra y el IGIC soportado se cargan; la deuda total se abona.',[document('factura_recibida',3,purchase,supplier,company,'Compra de mercaderías')]);
@@ -59,7 +60,7 @@ function cycleModel(seed,month,tax=7,profile='profit',config=null){
   const d=day(),advance=amount(100,5),base=advance*3,v=vat(advance),fullVat=vat(base),refA=ref();
   post('Anticipo a proveedor','Entrega por banco un anticipo de '+fmt(advance)+' más IGIC '+tax+' %, por una futura compra.',d,[row('407',advance),row('4727',v),row('572',0,advance+v)],'El anticipo es un activo y el impuesto se registra al devengo simulado.',[{...purchaseDoc(d,advance,'Factura de anticipo'),condicion:'contado_transferencia'}]);
   const d2=day();
-  post('Aplicación del anticipo','Compra definitiva por '+fmt(base)+' de base, incluido el anticipo anterior. Aplica el anticipo y el IGIC ya registrado; queda pendiente el resto. Cuota total redondeada menos cuota anticipada.',d2,[row('600',base),row('4727',fullVat-v),row('407',0,advance),row('400',0,base-advance+fullVat-v)],'Se cancela el anticipo sin duplicar la cuota soportada. La factura definitiva debe reflejar el anticipo; en este modelo el enunciado aporta sus datos.');
+  post('Aplicación del anticipo','Compra definitiva por '+fmt(base)+' de base, incluido el anticipo anterior. Aplica el anticipo y el IGIC ya registrado; queda pendiente el resto. Cuota total redondeada menos cuota anticipada.',d2,[row('600',base),row('4727',fullVat-v),row('407',0,advance),row('400',0,base-advance+fullVat-v)],'Se cancela el anticipo sin duplicar la cuota soportada.',[support('Factura definitiva simplificada con anticipo',d2,'Proveedor: '+supplier+'\nBase total: '+fmt(base)+'\nCuota total IGIC: '+fmt(fullVat)+'\nAnticipo previo: '+refA+' · base '+fmt(advance)+' · IGIC '+fmt(v)+'\nImporte pendiente: '+fmt(base-advance+fullVat-v))]);
  }else if(key==='effects'){
   const d=day(),b=amount(200,6),v=vat(b);
   post('Compra con posterior efecto','Compra a crédito por '+fmt(b)+' más IGIC '+tax+' %.',d,[row('600',b),row('4727',v),row('400',0,b+v)],'Primero nace la deuda comercial.',[purchaseDoc(d,b,'Compra a crédito')]);
@@ -69,11 +70,11 @@ function cycleModel(seed,month,tax=7,profile='profit',config=null){
   post('Efecto comercial a cobrar','El cliente acepta un efecto por la totalidad de la última factura de venta.',day(),[row('431',a+w),row('430',0,a+w)],'Se reclasifica el derecho de cobro.');
  }else if(key==='payroll'){
   const gross=eur(1500),worker=eur(100),employer=eur(450),ret=eur(150),salary=gross-worker-ret;
-  post('Devengo de nómina','Datos didácticos ya calculados: bruto '+fmt(gross)+', Seguridad Social trabajador '+fmt(worker)+', empresa '+fmt(employer)+', retención IRPF '+fmt(ret)+'. Nómina pendiente de pago. Usa 4751 para retenciones.',day(),[row('640',gross),row('642',employer),row('476',0,worker+employer),row('4751',0,ret),row('465',0,salary)],'Se reconocen el gasto bruto, la cotización empresarial y todas las obligaciones. No son tipos legales calculados.');
+  const d=day();post('Devengo de nómina','Datos didácticos ya calculados: bruto '+fmt(gross)+', Seguridad Social trabajador '+fmt(worker)+', empresa '+fmt(employer)+', retención IRPF '+fmt(ret)+'. Nómina pendiente de pago. Usa 4751 para retenciones.',d,[row('640',gross),row('642',employer),row('476',0,worker+employer),row('4751',0,ret),row('465',0,salary)],'Se reconocen el gasto bruto, la cotización empresarial y todas las obligaciones. No son tipos legales calculados.',[support('Resumen de nómina simulada',d,'Empleado ficticio A\nDevengos brutos: '+fmt(gross)+'\nSeguridad Social trabajador: '+fmt(worker)+'\nRetención IRPF: '+fmt(ret)+'\nSeguridad Social empresa: '+fmt(employer)+'\nPendiente de pago. Importes facilitados como datos del ejercicio.')]);
   post('Pago de nómina','Se abona por banco el líquido de la nómina anterior; las obligaciones fiscales y sociales quedan pendientes.',day(),[row('465',salary),row('572',0,salary)],'Se cancela únicamente la remuneración pendiente.');
  }else if(key==='withholding'){
-  const b=amount(300,6),v=vat(b),ret=Math.round(b*.15);
-  post('Factura profesional con retención','Servicio profesional pendiente de pago: base '+fmt(b)+', IGIC '+tax+' % y retención didáctica del 15 % de la base. Usa 4751 para retenciones.',day(),[row('623',b),row('4727',v),row('4751',0,ret),row('410',0,b+v-ret)],'El acreedor recibe el importe neto de retención. El enunciado contiene los datos de la factura; no se genera un PDF que omita la retención.');
+  const b=amount(300,6),v=vat(b),ret=Math.round(b*.15),d=day();
+  post('Factura profesional con retención','Servicio profesional pendiente de pago: base '+fmt(b)+', IGIC '+tax+' % y retención didáctica del 15 % de la base. Usa 4751 para retenciones.',d,[row('623',b),row('4727',v),row('4751',0,ret),row('410',0,b+v-ret)],'El acreedor recibe el importe neto de retención.',[support('Factura profesional simplificada',d,'Profesional ficticio A\nBase: '+fmt(b)+'\nIGIC ('+tax+' %): '+fmt(v)+'\nRetención didáctica (15 %): '+fmt(ret)+'\nImporte pendiente: '+fmt(b+v-ret))]);
  }else if(key==='loan'){
   const principal=eur(4000),repayment=eur(500),interest=eur(40);
   post('Préstamo bancario','Se recibe en banco un préstamo a corto plazo de '+fmt(principal)+'.',day(),[row('572',principal),row('520',0,principal)],'La financiación no es ingreso.');
@@ -81,11 +82,11 @@ function cycleModel(seed,month,tax=7,profile='profit',config=null){
  }else if(key==='accrual'){
   const premium=eur(1200),deferred=eur(1100);
   post('Seguro anual','Se paga por banco una prima anual de '+fmt(premium)+'. Para el supuesto, no está sujeta a IGIC. Corresponde a doce meses desde este periodo.',day(),[row('625',premium),row('572',0,premium)],'Se registra inicialmente la prima en gastos.');
-  post('Periodificación del seguro','Para preparar el cierre mensual, contabiliza por anticipado este ajuste (no hay más operaciones de seguro): quedan once meses de cobertura futura por '+fmt(deferred)+'. Registra el ajuste de periodificación.',day(),[row('480',deferred),row('625',0,deferred)],'Se traslada a activo el gasto todavía no devengado.');
+  day();deferredAdjustments.push(()=>post('Periodificación del seguro','Al cierre mensual quedan once meses de cobertura futura por '+fmt(deferred)+'. Registra el ajuste de periodificación.',last,[row('480',deferred),row('625',0,deferred)],'Se traslada a activo el gasto todavía no devengado.'));
  }else if(key==='impairment'){
   const d=day(),b=amount(300,6),v=vat(b),gross=b+v,loss=Math.round(gross*.5);
   post('Venta con riesgo de cobro','Venta a crédito por '+fmt(b)+' más IGIC '+tax+' %; permanece pendiente.',d,[row('430',gross),row('700',0,b),row('4777',0,v)],'Se reconoce el derecho de cobro.',[saleDoc(d,b,'Venta con riesgo de cobro')]);
-  post('Deterioro del crédito comercial','Se estima una pérdida de valor individualizada del 50 % del derecho de cobro anterior, sin baja del crédito ni modificación del IGIC.',day(),[row('694',loss),row('490',0,loss)],'El deterioro minora el valor neto del crédito, sin cancelarlo.');
+  day();deferredAdjustments.push(()=>post('Deterioro del crédito comercial','Al cierre se estima una pérdida de valor individualizada del 50 % del derecho de cobro de la operación «Venta con riesgo de cobro», sin baja del crédito ni modificación del IGIC.',last,[row('694',loss),row('490',0,loss)],'El deterioro minora el valor neto del crédito, sin cancelarlo.'));
  }else if(key==='fixed'){
   const d=day(),b=amount(700,10),v=vat(b);
   post('Adquisición de mobiliario','Se adquiere mobiliario por '+fmt(b)+' más IGIC '+tax+' %, a pagar a corto plazo. No entra en funcionamiento hasta el mes siguiente; no se amortiza este mes.',d,[row('216',b),row('4727',v),row('523',0,b+v)],'Se reconoce inmovilizado y deuda específica, no compra de mercaderías.',[purchaseDoc(d,b,'Adquisición de mobiliario')]);
@@ -97,6 +98,7 @@ function cycleModel(seed,month,tax=7,profile='profit',config=null){
  }
  }
 
+ for(const adjust of deferredAdjustments)adjust();
  post('Amortización','Amortiza los equipos por el método lineal, vida útil de 60 meses, valor residual cero y un mes completo. Redondea a céntimos.',last,[row('681',dep),row('281',0,dep)],'Cuota mensual = coste de adquisición / 60.');
  post('Baja de existencias iniciales','Método especulativo: elimina las existencias iniciales por '+fmt(inventory)+'.',last,[row('610',inventory),row('300',0,inventory)],'La variación registra la baja del inventario inicial.');
  post('Alta de existencias finales','El inventario físico final de mercaderías, valorado a coste, asciende a '+fmt(endInv)+'.',last,[row('300',endInv),row('610',0,endInv)],'Se reconoce el inventario final y su variación.');
@@ -160,7 +162,7 @@ async function cycleSave(planId,unitId){
   if(DB.items.some(q=>q.caseId&&q.caseTitle===cycleTitle(model)))throw Error('Ya existe un supuesto con esta semilla y periodo; elige otra semilla.');
   const items=cycleItems(model,p,u,author,criteria,id),documents=[];
   if(withDocs)for(let i=0;i<model.steps.length;i++)for(const v of model.steps[i].docs||[]){
-   const blob=await docGenBlob(docGenCreate(v)),bytes=new Uint8Array(await blob.arrayBuffer());let bin='';for(let j=0;j<bytes.length;j+=8192)bin+=String.fromCharCode(...bytes.slice(j,j+8192));const doc={id:uid('doc'),name:safeName(v.numero+'-'+v.tipo)+'.pdf',mime:'application/pdf',base64:btoa(bin)};if(!docValid(doc))throw Error('Documento no válido.');documents.push(doc);items[i].documents.push(doc.id)
+   const blob=v.tipo==='cycle_support'?new Blob([auditPDF('Documento de simulación · '+v.concepto,[['Identificación',v.numero+' · '+v.fecha+'\n'+v.empresa],['Datos del documento',v.details],['Advertencia','Documento exclusivamente didáctico, no válido fiscal ni laboralmente.']])],{type:'application/pdf'}):await docGenBlob(docGenCreate(v)),bytes=new Uint8Array(await blob.arrayBuffer());let bin='';for(let j=0;j<bytes.length;j+=8192)bin+=String.fromCharCode(...bytes.slice(j,j+8192));const doc={id:uid('doc'),name:safeName(v.numero+'-'+v.tipo)+'.pdf',mime:'application/pdf',base64:btoa(bin)};if(!docValid(doc))throw Error('Documento no válido.');documents.push(doc);items[i].documents.push(doc.id)
   }
   for(const q of items){const errors=[...validate(q),...catalogueResourceErrors(q)];if(errors.length)throw Error(q.title+': '+errors.join('; '))}
   if(caseErrors({id,items}).length)throw Error('Expediente no válido.');
