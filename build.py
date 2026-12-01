@@ -23,6 +23,7 @@ s=s.replace('__EVALUATION_AUDIT_SOURCE__',(root/'src/evaluation-audit.js').read_
 s=s.replace('__ACCOUNTING_DOCUMENTS_SOURCE__',(root/'src/accounting-documents.js').read_text(encoding='utf-8'),1)
 s=s.replace('__ACCOUNTING_CYCLE_SOURCE__',(root/'src/accounting-cycle.js').read_text(encoding='utf-8'),1)
 s=s.replace('__ACCOUNTING_PORTFOLIO_SOURCE__',(root/'src/accounting-portfolio.js').read_text(encoding='utf-8'),1)
+s=s.replace('__GENERAL_GENERATION_SOURCE__',(root/'src/general-generation.js').read_text(encoding='utf-8'),1)
 (root/'index.html').write_text(s,encoding='utf-8')
 if shutil.which('node'):
     with tempfile.TemporaryDirectory() as d:
