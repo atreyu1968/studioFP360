@@ -1,0 +1,197 @@
+{
+  "title": "Expediente de compra · demostración",
+  "kind": "portfolio",
+  "moduleCode": "0441",
+  "moduleName": "Técnica Contable",
+  "unit": "Caso ficticio",
+  "instructions": "Lee las instrucciones de cada actividad. Conserva una copia de progreso.",
+  "calculator": true,
+  "pass": 5,
+  "grading": "criteria",
+  "weights": {},
+  "stages": [
+    {
+      "id": "fase-phmzv7-1bhp795",
+      "kind": "assessment",
+      "label": "Portafolio evaluable",
+      "pool": [
+        "compra-asiento",
+        "compra-pago",
+        "compra-conciliar"
+      ],
+      "count": 3,
+      "random": false,
+      "shuffleOptions": true,
+      "attempts": 2,
+      "retryFactor": 0.5,
+      "penalty": 0,
+      "minutes": 0,
+      "hints": false,
+      "showSolutions": true
+    }
+  ],
+  "schemaVersion": "1.0",
+  "items": [
+    {
+      "schemaVersion": "1.0",
+      "id": "compra-asiento",
+      "title": "Registrar factura de compra",
+      "moduleCode": "0441",
+      "moduleName": "Técnica Contable",
+      "unit": "Ejemplos de simulación · no currículo verificado",
+      "ra": "RA-DEMO",
+      "ce": "CE-DEMO.a",
+      "type": "journal",
+      "difficulty": "media",
+      "author": "Material ficticio de demostración",
+      "license": "Demostración técnica",
+      "version": "1.0",
+      "prompt": "Registra la compra a crédito. Utiliza las cuentas 600, 472 (subcuenta didáctica de IGIC soportado) y 400, según el plan de cuentas del supuesto.",
+      "hints": [
+        "Revisa los datos de partida y las instrucciones."
+      ],
+      "feedback": "La base es 1.500; el IGIC, 105; y la deuda, 1.605.",
+      "documents": [
+        "factura-001"
+      ],
+      "caseId": "demo-compra",
+      "caseTitle": "Expediente contable · compra, pago y conciliación",
+      "caseIntro": "Empresa ficticia Atlántico, S.L. Todos los datos son de ensayo; usa importes de referencia en cada paso.",
+      "caseStep": 1,
+      "partial": false,
+      "data": {
+        "rows": 4,
+        "accepted": [
+          [
+            [
+              "600",
+              1500,
+              0
+            ],
+            [
+              "472",
+              105,
+              0
+            ],
+            [
+              "400",
+              0,
+              1605
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "compra-pago",
+      "title": "Registrar el pago al proveedor",
+      "moduleCode": "0441",
+      "moduleName": "Técnica Contable",
+      "unit": "Ejemplos de simulación · no currículo verificado",
+      "ra": "RA-DEMO",
+      "ce": "CE-DEMO.a",
+      "type": "journal",
+      "difficulty": "media",
+      "author": "Material ficticio de demostración",
+      "license": "Demostración técnica",
+      "version": "1.0",
+      "prompt": "La factura F-001 de 1.605 € se paga por banco. Usa 400 y 572.",
+      "hints": [
+        "Revisa los datos de partida y las instrucciones."
+      ],
+      "feedback": "Se cancela la deuda contra bancos.",
+      "documents": [
+        "factura-001",
+        "extracto-001"
+      ],
+      "caseId": "demo-compra",
+      "caseTitle": "Expediente contable · compra, pago y conciliación",
+      "caseIntro": "Empresa ficticia Atlántico, S.L. Todos los datos son de ensayo; usa importes de referencia en cada paso.",
+      "caseStep": 2,
+      "partial": false,
+      "data": {
+        "rows": 3,
+        "accepted": [
+          [
+            [
+              "400",
+              1605,
+              0
+            ],
+            [
+              "572",
+              0,
+              1605
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "compra-conciliar",
+      "title": "Conciliar el extracto",
+      "moduleCode": "0441",
+      "moduleName": "Técnica Contable",
+      "unit": "Ejemplos de simulación · no currículo verificado",
+      "ra": "RA-DEMO",
+      "ce": "CE-DEMO.b",
+      "type": "reconciliation",
+      "difficulty": "media",
+      "author": "Material ficticio de demostración",
+      "license": "Demostración técnica",
+      "version": "1.0",
+      "prompt": "El saldo de 572 según el diario es 3.395 €. El extracto incluye una comisión de 15 € pendiente de contabilizar. Completa la conciliación.",
+      "hints": [
+        "Revisa los datos de partida y las instrucciones."
+      ],
+      "feedback": "La comisión reduce el saldo del libro a 3.380 €.",
+      "documents": [
+        "extracto-001"
+      ],
+      "caseId": "demo-compra",
+      "caseTitle": "Expediente contable · compra, pago y conciliación",
+      "caseIntro": "Empresa ficticia Atlántico, S.L. Todos los datos son de ensayo; usa importes de referencia en cada paso.",
+      "caseStep": 3,
+      "partial": true,
+      "data": {
+        "fields": [
+          {
+            "label": "Saldo según extracto",
+            "kind": "number",
+            "correct": 3380,
+            "tolerance": 0.01
+          },
+          {
+            "label": "Comisión no registrada",
+            "kind": "number",
+            "correct": 15,
+            "tolerance": 0.01
+          },
+          {
+            "label": "Saldo contable ajustado",
+            "kind": "number",
+            "correct": 3380,
+            "tolerance": 0.01
+          }
+        ]
+      }
+    }
+  ],
+  "documents": [
+    {
+      "id": "factura-001",
+      "name": "Factura ficticia F-001.txt",
+      "mime": "text/plain",
+      "base64": "RkFDVFVSQSBGLTAwMSDCtyBFSkVNUExPIEZJQ1RJQ0lPClByb3ZlZWRvcjogU3VtaW5pc3Ryb3MgRGVtbywgUy5MLgpDbGllbnRlOiBBdGzDoW50aWNvIERlbW8sIFMuTC4KRmVjaGE6IDA1LzAzLzIwMjcKTWVyY2FkZXLDrWFzOiAxLjUwMCwwMCBFVVIKSUdJQyBzdXB1ZXN0bzogNyUgPSAxMDUsMDAgRVVSClRvdGFsOiAxLjYwNSwwMCBFVVIKUGFnbzogdHJhbnNmZXJlbmNpYSBwZW5kaWVudGUKRGF0b3MgZXhjbHVzaXZhbWVudGUgZGlkw6FjdGljb3MuIFNpbiB2YWxpZGV6IGZpc2NhbC4="
+    },
+    {
+      "id": "extracto-001",
+      "name": "Extracto bancario ficticio.csv",
+      "mime": "text/csv",
+      "base64": "RmVjaGE7Q29uY2VwdG87Q2FyZ287QWJvbm87U2FsZG8KMjAyNy0wMy0wMTtTYWxkbyBpbmljaWFsOzA7MDs1MDAwCjIwMjctMDMtMDc7VHJhbnNmZXJlbmNpYSBGLTAwMTsxNjA1OzA7MzM5NQoyMDI3LTAzLTMxO0NvbWlzaW9uIGJhbmNhcmlhOzE1OzA7MzM4MAo="
+    }
+  ],
+  "packageId": "pkg-1c5eqma-1geo76o"
+}

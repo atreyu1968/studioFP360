@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Compile an entirely self-contained Studio HTML from source templates."""
+from pathlib import Path
+import json, re, subprocess, tempfile, shutil
+root=Path(__file__).resolve().parent
+r=(root/'src/runtime.html').read_text(encoding='utf-8')
+s=(root/'src/studio.template.html').read_text(encoding='utf-8')
+demo=json.loads((root/'src/demo.json').read_text(encoding='utf-8'))
+def js(v):
+    return json.dumps(v,ensure_ascii=False).replace('<','\\u003c').replace('\u2028','\\u2028').replace('\u2029','\\u2029')
+s=s.replace('__RUNTIME_STRING__',js(r),1).replace('__DEMO_JSON__',js(demo),1)
+(root/'index.html').write_text(s,encoding='utf-8')
+if shutil.which('node'):
+    with tempfile.TemporaryDirectory() as d:
+        for name,html in [('studio',s),('runtime',r.replace('__PACKAGE_JSON__','{}').replace('__MODE_JSON__','"offline"'))]:
+            target=Path(d)/f'{name}.js';target.write_text('\n'.join(re.findall(r'<script(?:\s[^>]*)?>(.*?)</script\s*>',html,re.S|re.I)),encoding='utf-8')
+            subprocess.run(['node','--check',str(target)],check=True)
+print('AulaFP360 Studio: index.html generado correctamente.')
