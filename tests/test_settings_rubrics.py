@@ -76,6 +76,25 @@ with sync_playwright() as pw:
         p.evaluate("$('modal').close()")
         assert p.evaluate('verifyReport(DB.reports.at(-1)).rawResult.grade') is None
         p.evaluate("DB.evaluation.module='DEMO';DB.evaluation.group='DEMO';DB.evaluation.selected=[DB.instruments.at(-1).packageId]");assert p.evaluate('activeEvaluation().rows[0].grade')==8
+        p.evaluate("render()")
+        p.evaluate("showStudent('A001')")
+        with p.expect_download() as di:p.get_by_role('button',name='Informe detallado PDF').click()
+        pdf=Path(di.value.path()).read_bytes();assert pdf.startswith(b'%PDF-1.4') and pdf.endswith(b'%%EOF\n')
+        with p.expect_download() as dz:p.get_by_role('button',name='Expediente ZIP',exact=True).click()
+        import zipfile
+        with zipfile.ZipFile(dz.value.path()) as z:
+            assert z.testzip() is None
+            names=z.namelist()
+            assert 'indice.json' in names and any(n.endswith('/informe.pdf') for n in names)
+            assert any(n.endswith('-original.json') for n in names)
+            assert any(n.endswith('-correcciones.json') for n in names)
+            index=json.loads(z.read('indice.json'))
+            assert len(index['students'])==1 and index['students'][0]['studentId']=='A001'
+            original=json.loads(z.read(next(n for n in names if n.endswith('-original.json'))))
+            assert original==report
+            saved=json.loads(z.read(next(n for n in names if n.endswith('/evaluacion.json'))))
+            assert saved['result']['grade']==8 and saved['records'][0]['corrections'][0]['history'][0]['grade']==8
+        p.evaluate("$('modal').close()")
     assert not errors,errors
     print('Configuración con almacenamiento simulado, autoría, PIN (PBKDF2 real con adaptador), eventos de pantalla completa simulados, copias, informe pendiente y rúbrica 8/10: OK')
     browser.close()
