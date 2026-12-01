@@ -53,13 +53,26 @@ with sync_playwright() as pw:
         assert p.evaluate('(r)=>acceptReport(r)',report)=='aceptado';assert p.evaluate('verifyReport(DB.reports.at(-1)).result.pending')==1
         assert p.evaluate('rubricQueueRows().rows.length===1 && !rubricQueueRows().rows[0].corrected')
         p.evaluate("go('evaluation')"); assert p.locator('#rubricQueue').get_by_role('button',name='Corregir',exact=True).count()==1
-        p.evaluate("openCorrection(DB.reports.length-1,0,'razonamiento1')");p.locator('#rubricLevel0').select_option('10');p.locator('#rubricLevel1').select_option('5');p.locator('#rubricNote').fill('Correcto, parcialmente claro.');p.get_by_role('button',name='Guardar corrección').click();assert p.evaluate('verifyReport(DB.reports.at(-1)).result.grade')==8
+        p.evaluate("""()=>{window.studioDesktop={generate:async({prompt})=>{
+            if(prompt.includes('Alumno Ficticio')||prompt.includes('A001'))throw Error('Datos personales no esperados');
+            return {content:JSON.stringify({ratings:{a:10,b:5},note:'Propuesta IA ficticia'}),usage:{prompt_tokens:120,completion_tokens:30}};
+        }}}""")
+        p.evaluate("render()")
+        p.locator('#rubricQueue').get_by_role('button',name='Preparar lote IA').click()
+        p.get_by_role('button',name='Generar propuestas IA').click()
+        p.wait_for_function("!rubricBatch.running && rubricBatch.jobs[0].state==='ready'")
+        assert p.evaluate("rubricBatch.usage.prompt===120 && rubricBatch.usage.completion===30 && verifyReport(DB.reports.at(-1)).result.grade===null")
+        p.get_by_role('button',name='Revisar propuesta',exact=True).click()
+        assert p.locator('#rubricLevel0').input_value()=='10' and p.locator('#rubricLevel1').input_value()=='5'
+        assert p.locator('#rubricNote').input_value()=='Propuesta IA ficticia'
+        p.evaluate("delete window.studioDesktop")
+        p.locator('#rubricNote').fill('Correcto, parcialmente claro.');p.get_by_role('button',name='Guardar corrección').click();assert p.evaluate('verifyReport(DB.reports.at(-1)).result.grade')==8
         assert p.evaluate('verifyReport(DB.reports.at(-1)).result.pending')==0
         assert p.evaluate('rubricQueueRows().rows[0].corrected && rubricQueueRows().rows[0].grade===8')
         p.evaluate("rubricQueueSet('state','corrected')");p.locator('#rubricQueue').get_by_role('button',name='Historial').click()
         assert p.get_by_text('Revisión 1 · 8,00/10 · Vigente',exact=False).count()==1
         with p.expect_download() as hdl:p.get_by_role('button',name='Exportar historial JSON').click()
-        audit=json.loads(Path(hdl.value.path()).read_text());assert audit['history'][0]['ratings']=={'a':10,'b':5} and audit['reportId']==report['reportId']
+        audit=json.loads(Path(hdl.value.path()).read_text());assert audit['history'][0]['ratings']=={'a':10,'b':5} and audit['reportId']==report['reportId'] and audit['history'][0]['method']=='ia-revisada' and audit['history'][0]['aiModel']=='modelo-de-prueba'
         p.evaluate("$('modal').close()")
         assert p.evaluate('verifyReport(DB.reports.at(-1)).rawResult.grade') is None
         p.evaluate("DB.evaluation.module='DEMO';DB.evaluation.group='DEMO';DB.evaluation.selected=[DB.instruments.at(-1).packageId]");assert p.evaluate('activeEvaluation().rows[0].grade')==8
