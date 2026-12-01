@@ -53,7 +53,7 @@ function rubricHistory(i,j,id){
     const c=correctionContext(i,j,id),h=DB.corrections?.[c.r.reportId]?.[c.key]||[];
     modal('Historial de corrección · '+c.q.title,`<p>${esc(c.r.student)} · ${esc(c.q.ra+' · '+c.q.ce)}</p>${h.map((x,k)=>{
       let grade;try{grade=rubricDecision(c.q,x.ratings)*10}catch{return '<div class="step">Registro inválido.</div>'}
-      return `<div class="step"><b>Revisión ${k+1} · ${fmtGrade(grade)}/10 ${k===h.length-1?'· Vigente':''}</b><p>${esc(x.teacher)} · ${esc(x.at)} · ${esc(x.method)}</p><ul>${c.q.data.rubric.map(r=>`<li>${esc(r.label)}: ${esc(x.ratings[r.id])}/10 · ${esc(r.levels.find(l=>l.points===x.ratings[r.id])?.description||'')}</li>`).join('')}</ul><p style="white-space:pre-wrap">${esc(x.note)}</p></div>`
+      return `<div class="step"><b>Revisión ${k+1} · ${fmtGrade(grade)}/10 ${k===h.length-1?'· Vigente':''}</b><p>${esc(x.teacher)} · ${esc(x.at)} · ${esc(x.method)}${x.aiProvider?' · '+esc(x.aiProvider+' / '+x.aiModel):''}</p><ul>${c.q.data.rubric.map(r=>`<li>${esc(r.label)}: ${esc(x.ratings[r.id])}/10 · ${esc(r.levels.find(l=>l.points===x.ratings[r.id])?.description||'')}</li>`).join('')}</ul><p style="white-space:pre-wrap">${esc(x.note)}</p></div>`
     }).join('')}<button onclick="exportRubricHistory(${i},${j},${js(id)})">Exportar historial JSON</button>`);
   }catch(e){notify(e.message)}
 }
@@ -111,10 +111,11 @@ function rubricBatchSelectAll(on){
 }
 function rubricBatchHTML(){
   const b=rubricBatch,selected=b.jobs.filter(j=>j.selected&&j.state==='waiting').length,ready=b.jobs.filter(j=>j.state==='ready').length,done=b.jobs.filter(j=>j.state==='accepted').length,failed=b.jobs.filter(j=>j.state==='error').length;
+  const finished=b.jobs.filter(j=>['ready','accepted','error'].includes(j.state)).length;
   const labels={waiting:'Sin procesar',running:'Consultando…',ready:'Propuesta disponible',accepted:'Corregida',error:'Error'};
   return '<p>Proveedor: <b>'+esc(b.provider)+'</b> · Modelo: '+esc(b.model||'No configurado')+'</p>'+
     '<p>Seleccionadas: '+selected+' / '+RUBRIC_BATCH_MAX+' · Solicitudes realizadas: '+b.requests+' · Propuestas: '+ready+' · Corregidas: '+done+' · Errores: '+failed+'</p>'+
-    '<progress style="width:100%" value="'+(b.jobs.filter(j=>['ready','accepted','error'].includes(j.state)).length)+'" max="'+Math.max(1,b.jobs.length)+'"></progress>'+
+    '<progress style="width:100%" value="'+finished+'" max="'+Math.max(1,finished+selected+b.jobs.filter(j=>j.state==='running').length)+'"></progress>'+
     '<p class="muted">Límite configurado de salida por petición: '+b.maxTokens+' tokens. Uso comunicado por el proveedor: '+b.usage.prompt+' de entrada y '+b.usage.completion+' de salida ('+b.usage.reported+' respuestas con datos de uso). No equivale al coste facturado.</p>'+
     '<div class="row"><button onclick="rubricBatchSelectAll(true)" '+(b.running?'disabled':'')+'>Seleccionar hasta 20</button><button onclick="rubricBatchSelectAll(false)" '+(b.running?'disabled':'')+'>Desmarcar</button><button class="primary" onclick="rubricBatchRun()" '+(b.running||!selected||!window.studioDesktop?.generate?'disabled':'')+'>Generar propuestas IA</button><button onclick="rubricBatchStop()" '+(!b.running?'disabled':'')+'>Detener tras la petición actual</button><button onclick="rubricBatchRetry()" '+(b.running||!failed?'disabled':'')+'>Preparar reintento de errores</button></div>'+
     '<p class="muted">No se envían nombres ni identificadores como campos. Comprueba el contenido de las respuestas y la autorización del proveedor antes de iniciar. El lote se detiene ante un error de conexión o proveedor; no hay reintentos automáticos.</p>'+
@@ -169,3 +170,5 @@ function rubricBatchSaved(c){
   const job=rubricBatch.jobs.find(j=>j.key===JSON.stringify([c.r.reportId,correctionActive.j,c.q.id])&&j.state==='ready');
   if(job){job.state='accepted';delete job.prompt;delete job.proposal}
 }
+
+$('modal').addEventListener('close',()=>{if(rubricBatch.running)rubricBatch.stop=true});
