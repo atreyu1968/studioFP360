@@ -118,3 +118,14 @@ Los documentos se generan localmente. Contienen datos personales y soluciones: d
 El PDF histórico se basa en los datos conservados en el cierre, no en las notas actuales. El cierre histórico no conserva por sí mismo una copia íntegra de todas las respuestas originales: archiva el expediente ZIP en el momento del cierre si necesitas conservarlas.
 
 Prueba unitaria: `node --test tests/test_evaluation_audit.cjs`. La prueba de navegador `python tests/test_settings_rubrics.py` incluye la descarga PDF/ZIP y comprueba la integridad del ZIP, el informe original y la calificación resultante.
+
+
+### Entorno contable y documentación profesional
+
+El HTML/SCORM de actividades contables incorpora el formato de Técnica Contable: asiento con código y denominación, líneas ampliables, Debe/Haber y cuadratura; catálogo didáctico buscable de 142 cuentas PGC-PYMES, incluyendo 4727/4777 para IGIC; Diario, Mayor, balance de comprobación y resultado didáctico. Las vistas se alimentan de las respuestas del alumno del supuesto actual, sin copiar soluciones. Para actividades evaluables de cálculo de Mayor/balance se restringen las vistas de cálculo automático para no revelar respuestas. No equivale al PGC íntegro ni a un generador completo de cuentas anuales. El motor de corrección de los ejercicios preexistentes conserva su formato.
+
+En Documentos de trabajo → Generar documento contable, el docente puede generar PDF, archivarlo y vincularlo a una actividad existente. Se reutiliza el generador de facturas y justificantes de ContaFP360 Studio; las plantillas auxiliares de pedido, albarán, recibo, cheque, pagaré y extracto individual son simplificadas. La importación de supuestos docentes `contafp360.supuesto.v1` genera los documentos compatibles, sin importar soluciones ni credenciales. Vincúlalos a las actividades correspondientes desde el editor. Revisa los conceptos y datos antes de exportar: deben ser ficticios. El visor PDF del alumno es flotante y desplazable.
+
+La demostración nueva incluye factura y justificante de transferencia en PDF. Los proyectos previamente guardados conservan sus propios documentos y actividades; regenera los instrumentos si deseas utilizar el nuevo formato. Las nuevas actividades de IA reciben instrucciones de cuentas e IGIC del formato TEB. El generador documental no crea automáticamente los asientos ni un expediente íntegro de operaciones enlazadas; estos deben definirse y revisarse por el docente.
+
+Pruebas: `node --test tests/test_accounting_workspace.cjs tests/test_accounting_documents.cjs`. Queda pendiente ejecutar en Chromium el recorrido de navegador, incluyendo visor PDF y recuperación de progreso.
