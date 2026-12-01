@@ -176,19 +176,25 @@
       "data": {
         "fields": [
           {
-            "label": "Total Debe",
+            "label": "400 · Proveedores | Debe",
             "kind": "number",
             "correct": 1200,
             "tolerance": 0.01
           },
           {
-            "label": "Total Haber",
+            "label": "400 · Proveedores | Haber",
             "kind": "number",
             "correct": 3605,
             "tolerance": 0.01
           },
           {
-            "label": "Saldo acreedor",
+            "label": "400 · Proveedores | Saldo deudor",
+            "kind": "number",
+            "correct": 0,
+            "tolerance": 0.01
+          },
+          {
+            "label": "400 · Proveedores | Saldo acreedor",
             "kind": "number",
             "correct": 2405,
             "tolerance": 0.01
@@ -210,7 +216,7 @@
       "author": "Material ficticio de demostración",
       "license": "Demostración técnica",
       "version": "1.0",
-      "prompt": "Las cuentas presentan: 572 saldo deudor 3.380 €, 600 deudor 1.500 €, 4727 deudor 105 €, 626 deudor 15 €, 100 acreedor 5.000 €. Comprueba la igualdad.",
+      "prompt": "Las cuentas presentan: 572 saldo deudor 3.380 €, 600 deudor 1.500 €, 4727 deudor 105 €, 626 deudor 15 €, 100 acreedor 5.000 €. Comprueba la igualdad. Completa los saldos deudores y acreedores por cuenta y los totales; introduce cero cuando corresponda.",
       "hints": [
         "Revisa los datos de partida y las instrucciones."
       ],
@@ -224,21 +230,75 @@
       "data": {
         "fields": [
           {
-            "label": "Saldos deudores",
-            "kind": "number",
-            "correct": 5000,
-            "tolerance": 0.01
-          },
-          {
-            "label": "Saldos acreedores",
-            "kind": "number",
-            "correct": 5000,
-            "tolerance": 0.01
-          },
-          {
-            "label": "Diferencia",
+            "label": "100 · Capital social | Saldo deudor",
             "kind": "number",
             "correct": 0,
+            "tolerance": 0.01
+          },
+          {
+            "label": "100 · Capital social | Saldo acreedor",
+            "kind": "number",
+            "correct": 5000,
+            "tolerance": 0.01
+          },
+          {
+            "label": "572 · Bancos | Saldo deudor",
+            "kind": "number",
+            "correct": 3380,
+            "tolerance": 0.01
+          },
+          {
+            "label": "572 · Bancos | Saldo acreedor",
+            "kind": "number",
+            "correct": 0,
+            "tolerance": 0.01
+          },
+          {
+            "label": "600 · Compras de mercaderías | Saldo deudor",
+            "kind": "number",
+            "correct": 1500,
+            "tolerance": 0.01
+          },
+          {
+            "label": "600 · Compras de mercaderías | Saldo acreedor",
+            "kind": "number",
+            "correct": 0,
+            "tolerance": 0.01
+          },
+          {
+            "label": "4727 · IGIC soportado | Saldo deudor",
+            "kind": "number",
+            "correct": 105,
+            "tolerance": 0.01
+          },
+          {
+            "label": "4727 · IGIC soportado | Saldo acreedor",
+            "kind": "number",
+            "correct": 0,
+            "tolerance": 0.01
+          },
+          {
+            "label": "626 · Servicios bancarios | Saldo deudor",
+            "kind": "number",
+            "correct": 15,
+            "tolerance": 0.01
+          },
+          {
+            "label": "626 · Servicios bancarios | Saldo acreedor",
+            "kind": "number",
+            "correct": 0,
+            "tolerance": 0.01
+          },
+          {
+            "label": "TOTAL | Saldo deudor",
+            "kind": "number",
+            "correct": 5000,
+            "tolerance": 0.01
+          },
+          {
+            "label": "TOTAL | Saldo acreedor",
+            "kind": "number",
+            "correct": 5000,
             "tolerance": 0.01
           }
         ]
@@ -272,13 +332,37 @@
       "data": {
         "fields": [
           {
-            "label": "Resultado",
+            "label": "Pérdidas y ganancias · Ingresos | Importe",
+            "kind": "number",
+            "correct": 12000,
+            "tolerance": 0.01
+          },
+          {
+            "label": "Pérdidas y ganancias · Gastos | Importe",
+            "kind": "number",
+            "correct": 9000,
+            "tolerance": 0.01
+          },
+          {
+            "label": "Pérdidas y ganancias · Resultado | Importe",
             "kind": "number",
             "correct": 3000,
             "tolerance": 0.01
           },
           {
-            "label": "Patrimonio neto",
+            "label": "Balance · Activo | Importe",
+            "kind": "number",
+            "correct": 25000,
+            "tolerance": 0.01
+          },
+          {
+            "label": "Balance · Pasivo exigible | Importe",
+            "kind": "number",
+            "correct": 8000,
+            "tolerance": 0.01
+          },
+          {
+            "label": "Balance · Patrimonio neto | Importe",
             "kind": "number",
             "correct": 17000,
             "tolerance": 0.01
