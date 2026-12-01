@@ -92,3 +92,16 @@ En **Evaluación e informes → Bandeja de correcciones por rúbrica**, filtra p
 - Las propuestas sin guardar permanecen únicamente durante la sesión. Crear otro lote puede descartarlas, previa confirmación. Las correcciones guardadas se conservan en el espacio de trabajo.
 
 Validación: la prueba de integración `python tests/test_settings_rubrics.py` utiliza una API simulada; la prueba del puente de escritorio `npm run test:desktop` comprueba la lectura de metadatos de consumo. No se requiere contratar una API para estas pruebas.
+
+
+### Control de entregas y cierres de evaluación
+
+En Programación docente → Reglas de evaluación del grupo → Política de entregas, configura si se admiten entregas tardías, si se autoriza el cero por no entrega y si se admiten evidencias alternativas verificadas. Por defecto no se asigna cero y se exige revisar recepciones fuera de plazo.
+
+En Evaluación e informes → Control de entregas, selecciona una programación, registra el alumnado y selecciona sus instrumentos ordinarios. Establece fechas de apertura y cierre, revisa incidencias y registra extensiones individuales, ausencias justificadas, autorizaciones o rechazos de recepción tardía. El registro usa la fecha de importación en Studio, no una fecha de envío externa; las entregas antiguas sin fecha registrada no se penalizan retrospectivamente. Cada decisión incluye docente, fecha y motivo.
+
+El cero únicamente computa con política habilitada, plazo vencido y confirmación docente expresa, sin ausencia justificada activa. No se contabiliza como evidencia real. La evidencia alternativa exige un informe ordinario verificado del mismo alumno, grupo y programación que cubra todos los CE del instrumento; se conservan los pesos y se documenta su origen. Las recuperaciones y equivalencias curriculares existentes pueden resolver una falta de entrega. Una entrega ordinaria válida aceptada prevalece sobre la resolución sustitutiva.
+
+Los cierres se guardan como instantáneas históricas del ámbito seleccionado, con incidencias, reglas, resultados y trazabilidad. Exigen alumnado registrado y ausencia de calificaciones provisionales e incidencias sin resolver. No bloquean futuras modificaciones ni sustituyen un acta oficial. El historial y el registro pueden exportarse en JSON para custodia segura; no se incluyen en los ZIP de materiales docentes compartidos.
+
+Prueba unitaria: `node --test tests/test_delivery.cjs`. Queda pendiente la validación completa de interfaz en Chromium y la exportación de informes justificativos en PDF.
