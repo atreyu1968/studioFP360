@@ -42,3 +42,11 @@ Pendiente: compilar y probar instaladores Windows/macOS/Linux; firmar/notarizar 
 - Un RA incompleto con una nota de 10 en una UD se mantiene provisional y señala el CE sin evidencia. Un alumno sin entregas no recibe ceros ni suspensos ficticios.
 - Tras recuperar el CE suspenso con tope de 7, se recalcula el estado del RA como superado, conservando el historial. CSV con estado y CE pendientes; se mantienen las regresiones de HTML, SCORM, ofimática, informes y puente de escritorio.
 - Continúan pendientes las pruebas de Campus real, proveedores IA reales e instaladores de escritorio.
+
+## Regresión 0.3.2
+
+- Catálogo importado: 72 fichas válidas, 2.833 CE. Banco de ejemplo TEB: 28 recursos importados; pendientes de revisión y conformidad del docente.
+- Pruebas de ponderación de CE repetidos, media de unidades, equivalencia explícita con evidencia completa y rechazo sin evidencia suficiente; ZIP de módulo con dos UD e importación en otro grupo conservando la equivalencia, ZIP de UD aislada.
+- Pruebas de configuración, almacenamiento simulado, PIN correcto/incorrecto, copias, actividad abierta, informe provisional y corrección docente a 8/10. Chromium cargado con set_content: almacenamiento, pantalla completa y, cuando necesario, PBKDF2 mediante dobles de prueba. No prueba la persistencia real file:// ni el sistema operativo.
+- Node: cuatro pruebas del puente y almacén seguro simulado, rechazo de almacenamiento básico, eliminación de clave al cambiar destino. No se ha ejecutado Electron ni una API real.
+- Regresiones del expediente, SCORM simulado, XLSX/DOCX, recuperación y evaluación individual pasadas. Pendientes: ejecución real en navegador, Campus, proveedores de IA e instaladores.

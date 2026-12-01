@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     assert not p.evaluate('validateProject().err')
     assert p.evaluate("Array.from({length:100},(_,i)=>selectedLists(build(),i)[0].map(id=>item(id).ce).sort().join(',')).every(x=>x==='CE1.a,CE2.a')")
     def archive():
-        package=p.evaluate('currentPackage()');p.evaluate('(id)=>{DB.evaluation.selected=[...new Set([...DB.evaluation.selected,id])]}',package['packageId']);return package
+        package=p.evaluate('DB.project.supervised=false;currentPackage()');p.evaluate('(id)=>{DB.evaluation.selected=[...new Set([...DB.evaluation.selected,id])]}',package['packageId']);return package
     def solve(package,sid,name,wrong=()):
         html=p.evaluate('(p)=>runtimeHTML(p,"offline")',package);q=page(html);q.locator('#student').fill(name);q.locator('#studentId').fill(sid);q.locator('#group').fill('GRUPO-TEST') if q.locator('#group').get_attribute('readonly') is None else None
         q.evaluate('start()');assert q.evaluate('S!==null');

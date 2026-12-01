@@ -61,3 +61,7 @@ Los pasos del mismo expediente tienen un `caseId`, el mismo `caseTitle`, `caseIn
 La configuración exportada conserva preguntas, documentos, etapas, reglas y un `packageId` que identifica una edición. El informe del estudiante registra selección, respuestas, intentos, puntuaciones y resumen. Studio requiere la configuración original para recalcular y contrastar el informe. La combinación de instrumentos se realiza **por criterio** con ponderaciones configurables y los CE ausentes se señalan como pendientes. No se certifican la identidad ni la integridad criptográfica de un informe autónomo.
 
 Usa el editor y la sección Estándar y ayuda para obtener las plantillas exactas de cada tipo. No importes soluciones ni plantillas de terceros sin comprobar las licencias y derechos.
+
+## Ampliación 0.3.2
+
+Tipo `open_response`: `data.reference` (respuesta de referencia), `data.maxLength` (100–20000), `data.rubric` (indicadores con `id`, `label`, `weight` y `levels` con `points` 0–10 y `description`; pesos suman 100). Un CE por actividad. La respuesta se conserva sin nota definitiva hasta la corrección por el docente; la IA puede proponer niveles, no publicar notas. Los recursos curriculares incluyen referencia exacta y confirmación docente, autoría y ficha editorial. El ZIP de recurso contiene `actividad.json`, PDF docente y documentos; los paquetes de unidades/módulos incluyen `studio-package.json`.

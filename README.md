@@ -1,6 +1,15 @@
-# AulaFP360 Studio · 0.3.1 (versión de pruebas)
+# AulaFP360 Studio · 0.3.2 (versión de pruebas)
 
 Motor didáctico común de Administración y Gestión: elaboración, selección, distribución y evaluación de recursos digitales. Proyecto autónomo, sin dependencia de CoordinaFP ni servidor. La IA es opcional: prompts en HTML y conexión API mediante el puente de escritorio. La integración con CoordinaFP se reserva para una fase posterior.
+
+## Novedades 0.3.2
+
+- **Configuración permanente**: nombre y correo profesional, proveedor/modelo/endpoint IA, límite de respuesta y PIN de supervisión de 6 a 12 dígitos. Los ajustes se conservan aparte del proyecto. En HTML, el perfil se guarda localmente y la IA funciona por prompts; en escritorio, la clave se cifra mediante Electron safeStorage cuando está disponible un almacén seguro. No se exportan la clave ni el PIN original. El HTML de alumnado supervisado contiene solo el verificador PBKDF2 del PIN vigente al exportarlo; no es una protección infalible.
+- **Catálogo ADG**: 72 fichas por ciclo, 414 entradas de RA/competencias y 2.833 CE, procedentes de la revisión de CoordinaFP del 31/10/2026. Fuente y texto precargados, filtro orientativo de formatos y validación docente. Se distinguen competencias específicas y fichas pendientes de completar; no se inventan currículos. No supone una nueva comprobación normativa exhaustiva.
+- **Evaluación**: ponderación por CE únicos, distribuyendo los repetidos, o media de unidades; evidencias acumulativas por CE y equivalencias expresamente justificadas entre RA, sin arrastre automático de aprobados.
+- **Respuesta abierta**: rúbrica ponderada por indicadores, corrección manual o propuesta de IA revisable, resultado provisional hasta confirmación docente. Un CE por actividad.
+- **Intercambio docente ZIP**: recurso con JSON, ficha PDF y documentos; unidad o módulo con programación, banco e instrumentos ordinarios; no se incluyen expedientes, informes ni credenciales. Revisar los datos presentes en textos y documentos. Licencia CC BY-SA 4.0 propuesta, sujeta a conformidad de autoría y condiciones editoriales; no certificación automática.
+- **Modo supervisado HTML**: barra fija, pantalla completa, registro de interrupciones, bloqueo por PIN y descarga de copias inicial, periódica y final; calculadora flotante opcional. Se comprueba la solicitud de descarga, no la conservación efectiva del archivo. Las soluciones siguen siendo accesibles en un HTML autónomo: no sustituye la supervisión presencial.
 
 ## Novedades 0.3.1
 
@@ -10,11 +19,11 @@ Motor didáctico común de Administración y Gestión: elaboración, selección,
 
 ## Novedades 0.3
 
-- **Programación docente por módulo, grupo y curso**: catálogo completo de RA y CE (registro y confirmación docente de fuente y versión), unidades de una o varias RA, temporalización, matriz de cobertura y pesos. No se presupone que una UD coincida con un RA. No incorpora un currículo oficial certificado: los ejemplos son ficticios.
+- **Programación docente por módulo, grupo y curso**: catálogo completo de RA y CE (registro y confirmación docente de fuente y versión), unidades de una o varias RA, temporalización, matriz de cobertura y pesos. No se presupone que una UD coincida con un RA. Desde 0.3.2 se incluye el catálogo revisado de CoordinaFP, con fuentes y confirmación docente. Los ejemplos técnicos siguen siendo ficticios.
 - **Cobertura de cada instrumento**: todos los CE previstos deben figurar en fases evaluables. Se reservan actividades por CE en selecciones aleatorias; si no cabe la cobertura, se impide exportar. Los CE adicionales son evidencias válidas. Las versiones archivadas se conservan.
 - **Evaluación individual**: listado opcional de alumnos, identificador estable, calificaciones por CE y RA, ámbito UD / periodo / módulo. Diferencia ausencia de evidencia, nota provisional, CE superado y RA completo. Se puede configurar exigir todos los RA superados y un porcentaje mínimo de CE aprobados.
 - **Recuperación a la carta**: desde la ficha de cada alumno, elige CE pendientes o no superados, configura máximo >5 y ≤10, por tope o escala, y política de mejor nota o sustitución. La recuperación no es obligatoria y no suma una ponderación ordinaria. Conserva notas originales y evidencias. Prueba final completa para un alumno o todo el grupo: exige la totalidad del catálogo. La ausencia de una entrega de recuperación no penaliza la nota anterior. Los informes solo se aplican al destinatario, grupo y curso previstos; en offline esto es control de coherencia, no autenticación.
-- **Asistente IA**: prompt estructurado por tipo, RA, CE, dificultad y contexto; importar respuesta JSON, detectar duplicados, comprobar esquema y corrección declarada, revisión individual previa. No inventa currículo ni publica automáticamente. API OpenAI, compatible HTTPS u Ollama local mediante Electron. No guarda las claves; se solicita consentimiento antes de transmitir el prompt. La corrección pedagógica de lo generado debe revisarla el profesor.
+- **Asistente IA**: prompt estructurado por tipo, RA, CE, dificultad y contexto; importar respuesta JSON, detectar duplicados, comprobar esquema y corrección declarada, revisión individual previa. No inventa currículo ni publica automáticamente. API OpenAI, compatible HTTPS u Ollama local mediante Electron. La versión 0.3.2 guarda la clave exclusivamente en el almacén seguro del escritorio; se solicita consentimiento antes de transmitir el prompt. La corrección pedagógica de lo generado debe revisarla el profesor.
 - **Escritorio**: estructura Electron, almacenamiento local en archivo de usuario con copia anterior, IPC restringida, configuración de paquetes NSIS, DMG, AppImage y DEB. Aún no se han generado ni ensayado instaladores ni ejecutado el contenedor Electron. Consulta `docs/ESCRITORIO.md`.
 
 ## Inicio rápido
@@ -34,7 +43,7 @@ Motor didáctico común de Administración y Gestión: elaboración, selección,
 
 ## Funcionalidades
 
-35 tipos seleccionables: preguntas, cálculo, selección, ordenación, clasificación, matrices, asientos y libros contables, conciliación, tesorería, viabilidad, caja, inventarios, valoración de existencias, impuestos, nómina, Seguridad Social, financiación, balances, cuentas anuales, presupuestos, CRM, documentación y entregas DOCX/XLSX. Varios tipos profesionales comparten un motor de campos y tablas verificables; no constituyen una réplica completa de un ERP, Excel o Word. Consulta `docs/FORMATO_ACTIVIDADES.md`.
+36 tipos seleccionables (incluida la respuesta abierta con rúbrica): preguntas, cálculo, selección, ordenación, clasificación, matrices, asientos y libros contables, conciliación, tesorería, viabilidad, caja, inventarios, valoración de existencias, impuestos, nómina, Seguridad Social, financiación, balances, cuentas anuales, presupuestos, CRM, documentación y entregas DOCX/XLSX. Varios tipos profesionales comparten un motor de campos y tablas verificables; no constituyen una réplica completa de un ERP, Excel o Word. Consulta `docs/FORMATO_ACTIVIDADES.md`.
 
 - Corrección determinista, tolerancias numéricas, soluciones alternativas de asientos, retroalimentación, puntuación parcial configurable y recálculo docente.
 - Expedientes secuenciales con documentos compartidos. Cada paso tiene una solución propia: no hay todavía propagación de las respuestas previas ni generación algebraica de variantes.

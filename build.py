@@ -12,6 +12,12 @@ s=s.replace('__RUNTIME_STRING__',js(r),1).replace('__DEMO_JSON__',js(demo),1)
 s=s.replace('__PLANNING_SOURCE__',(root/'src/planning.js').read_text(encoding='utf-8'),1)
 s=s.replace('__RECOVERY_SOURCE__',(root/'src/recovery.js').read_text(encoding='utf-8'),1)
 s=s.replace('__AI_SOURCE__',(root/'src/ai.js').read_text(encoding='utf-8'),1)
+s=s.replace('__CATALOGUE_SOURCE__',(root/'src/catalogue.js').read_text(encoding='utf-8'),1).replace('__CATALOGUE_JSON__',js(json.loads((root/'src/catalogue-adg.json').read_text(encoding='utf-8'))),1)
+s=s.replace('__EDITORIAL_SOURCE__',(root/'src/editorial.js').read_text(encoding='utf-8'),1)
+s=s.replace('__SHARING_SOURCE__',(root/'src/sharing.js').read_text(encoding='utf-8'),1)
+s=s.replace('__SETTINGS_SOURCE__',(root/'src/settings.js').read_text(encoding='utf-8'),1)
+s=s.replace('__RUBRICS_SOURCE__',(root/'src/rubrics.js').read_text(encoding='utf-8'),1)
+s=s.replace('__UNIT_EVALUATION_SOURCE__',(root/'src/unit-evaluation.js').read_text(encoding='utf-8'),1)
 (root/'index.html').write_text(s,encoding='utf-8')
 if shutil.which('node'):
     with tempfile.TemporaryDirectory() as d:
