@@ -18,6 +18,7 @@ s=s.replace('__SHARING_SOURCE__',(root/'src/sharing.js').read_text(encoding='utf
 s=s.replace('__SETTINGS_SOURCE__',(root/'src/settings.js').read_text(encoding='utf-8'),1)
 s=s.replace('__RUBRICS_SOURCE__',(root/'src/rubrics.js').read_text(encoding='utf-8'),1)
 s=s.replace('__UNIT_EVALUATION_SOURCE__',(root/'src/unit-evaluation.js').read_text(encoding='utf-8'),1)
+s=s.replace('__DELIVERY_SOURCE__',(root/'src/delivery.js').read_text(encoding='utf-8'),1)
 (root/'index.html').write_text(s,encoding='utf-8')
 if shutil.which('node'):
     with tempfile.TemporaryDirectory() as d:
