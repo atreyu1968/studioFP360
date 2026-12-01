@@ -129,3 +129,14 @@ En Documentos de trabajo → Generar documento contable, el docente puede genera
 La demostración nueva incluye factura y justificante de transferencia en PDF. Los proyectos previamente guardados conservan sus propios documentos y actividades; regenera los instrumentos si deseas utilizar el nuevo formato. Las nuevas actividades de IA reciben instrucciones de cuentas e IGIC del formato TEB. El generador documental no crea automáticamente los asientos ni un expediente íntegro de operaciones enlazadas; estos deben definirse y revisarse por el docente.
 
 Pruebas: `node --test tests/test_accounting_workspace.cjs tests/test_accounting_documents.cjs`. Queda pendiente ejecutar en Chromium el recorrido de navegador, incluyendo visor PDF y recuperación de progreso.
+
+
+### Entorno contable de Técnica Contable (TEB)
+
+Los instrumentos HTML y SCORM incorporan el formato del simulador de Técnica Contable: Libro Diario con cuenta, denominación, Debe, Haber, líneas ampliables y totales; catálogo didáctico de 142 cuentas consultable por código y denominación; Mayor con movimientos y saldo acumulado; balance de comprobación con sumas y saldos; resultado provisional y progreso por RA/CE. Se utilizan tres dígitos como referencia y las subcuentas didácticas canarias 4727 (IGIC soportado) y 4777 (IGIC repercutido). No es un catálogo normativo exhaustivo. El código de cuenta debe ajustarse al supuesto docente.
+
+Los libros se calculan a partir de las respuestas del alumnado, no de la solución prevista. Se incluyen asientos registrados que cuadren matemáticamente, aunque contengan errores conceptuales. En ejercicios encadenados se conservan los movimientos previos del mismo expediente y fase. Los ejercicios independientes no mezclan sus datos. En fase evaluable, el Mayor, el balance o el resultado calculado se ocultan cuando constituyen el objetivo directo de la actividad. El resultado didáctico no sustituye un cierre contable ni las cuentas anuales oficiales.
+
+En el banco docente, los asientos disponen de editor de líneas y alternativas de solución con totales y catálogo de cuentas. Para actividades nuevas de Mayor, balance de comprobación y cuentas anuales se propone la hoja profesional, usando etiquetas «Cuenta o partida | Columna»: Mayor (Debe, Haber, Saldo deudor, Saldo acreedor); balance (Sumas Debe, Sumas Haber, Saldo deudor, Saldo acreedor); cuentas anuales (Importe). Cada casilla sigue siendo un campo evaluable y se conserva su índice original incluso si se reorganiza visualmente. Las antiguas actividades con etiquetas convencionales conservan el formulario compatible; no se alteran instrumentos ya archivados.
+
+Pruebas: `node --test tests/test_accounting_workspace.cjs tests/test_accounting_worksheets.cjs`. La prueba de navegador `python tests/test_roundtrip.py` incluye el catálogo, las líneas ampliables, el Mayor y el balance. Queda pendiente su ejecución integral en Chromium.
