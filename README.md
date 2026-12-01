@@ -105,3 +105,16 @@ El cero únicamente computa con política habilitada, plazo vencido y confirmaci
 Los cierres se guardan como instantáneas históricas del ámbito seleccionado, con incidencias, reglas, resultados y trazabilidad. Exigen alumnado registrado y ausencia de calificaciones provisionales e incidencias sin resolver. No bloquean futuras modificaciones ni sustituyen un acta oficial. El historial y el registro pueden exportarse en JSON para custodia segura; no se incluyen en los ZIP de materiales docentes compartidos.
 
 Prueba unitaria: `node --test tests/test_delivery.cjs`. Queda pendiente la validación completa de interfaz en Chromium y la exportación de informes justificativos en PDF.
+
+
+### Informes justificativos y expedientes de evaluación
+
+En Evaluación e informes, selecciona el módulo, grupo e instrumentos y el alcance (unidad, periodo o módulo). En el detalle de cada alumno puedes descargar un resumen PDF, un informe detallado PDF o su expediente ZIP. También se ofrece el resumen PDF y el ZIP del grupo. En el registro de entregas puedes descargar el PDF del instrumento; en el historial de cierres, un PDF de la instantánea histórica.
+
+El informe detallado recoge calificación vigente y estado provisional/completo, RA, CE, unidades, ponderaciones, incidencias de entrega, recuperaciones, equivalencias, enunciados, respuestas evaluables, soluciones de referencia e historial de correcciones. El expediente ZIP contiene un índice, PDF por alumno, instantánea de cálculo JSON, informes originales, historial de rúbricas y configuraciones archivadas deduplicadas. Las evidencias alternativas vinculadas se incluyen cuando pertenecen al mismo alumno, grupo y programación, aunque su instrumento esté fuera del ámbito seleccionado.
+
+Los documentos se generan localmente. Contienen datos personales y soluciones: deben custodiarse en los sistemas autorizados del centro; no son actas oficiales, no van cifrados y no se incorporan a los paquetes educativos compartidos. No se exportan los ajustes de API ni el espacio de trabajo completo; se eliminan campos reservados de configuración y se rechazan determinados campos de credenciales detectados. No debe introducirse información sensible o credenciales en las respuestas o textos libres. Los PDF emplean fuente WinAnsi y representan los caracteres no compatibles mediante su código Unicode; los JSON mantienen los originales. Límite del ZIP: 100 MiB o 5000 archivos; para expedientes grandes, exporta por alumno o unidad.
+
+El PDF histórico se basa en los datos conservados en el cierre, no en las notas actuales. El cierre histórico no conserva por sí mismo una copia íntegra de todas las respuestas originales: archiva el expediente ZIP en el momento del cierre si necesitas conservarlas.
+
+Prueba unitaria: `node --test tests/test_evaluation_audit.cjs`. La prueba de navegador `python tests/test_settings_rubrics.py` incluye la descarga PDF/ZIP y comprueba la integridad del ZIP, el informe original y la calificación resultante.
