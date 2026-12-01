@@ -1,18 +1,30 @@
-# AulaFP360 Studio · 0.2 (versión inicial de pruebas)
+# AulaFP360 Studio · 0.3 (versión de pruebas)
 
-Motor didáctico común de Administración y Gestión: elaboración, selección, distribución y evaluación de recursos digitales. Proyecto autónomo, sin dependencia de CoordinaFP, servidor, API ni claves. La integración con CoordinaFP se reserva para una fase posterior.
+Motor didáctico común de Administración y Gestión: elaboración, selección, distribución y evaluación de recursos digitales. Proyecto autónomo, sin dependencia de CoordinaFP ni servidor. La IA es opcional: prompts en HTML y conexión API mediante el puente de escritorio. La integración con CoordinaFP se reserva para una fase posterior.
+
+## Novedades 0.3
+
+- **Programación docente por módulo, grupo y curso**: catálogo completo de RA y CE (registro y confirmación docente de fuente y versión), unidades de una o varias RA, temporalización, matriz de cobertura y pesos. No se presupone que una UD coincida con un RA. No incorpora un currículo oficial certificado: los ejemplos son ficticios.
+- **Cobertura de cada instrumento**: todos los CE previstos deben figurar en fases evaluables. Se reservan actividades por CE en selecciones aleatorias; si no cabe la cobertura, se impide exportar. Los CE adicionales son evidencias válidas. Las versiones archivadas se conservan.
+- **Evaluación individual**: listado opcional de alumnos, identificador estable, calificaciones por CE y RA, ámbito UD / periodo / módulo. Diferencia ausencia de evidencia, nota provisional, CE superado y RA completo. Se puede configurar exigir todos los RA superados y un porcentaje mínimo de CE aprobados.
+- **Recuperación a la carta**: desde la ficha de cada alumno, elige CE pendientes o no superados, configura máximo >5 y ≤10, por tope o escala, y política de mejor nota o sustitución. La recuperación no es obligatoria y no suma una ponderación ordinaria. Conserva notas originales y evidencias. Prueba final completa para un alumno o todo el grupo: exige la totalidad del catálogo. La ausencia de una entrega de recuperación no penaliza la nota anterior. Los informes solo se aplican al destinatario, grupo y curso previstos; en offline esto es control de coherencia, no autenticación.
+- **Asistente IA**: prompt estructurado por tipo, RA, CE, dificultad y contexto; importar respuesta JSON, detectar duplicados, comprobar esquema y corrección declarada, revisión individual previa. No inventa currículo ni publica automáticamente. API OpenAI, compatible HTTPS u Ollama local mediante Electron. No guarda las claves; se solicita consentimiento antes de transmitir el prompt. La corrección pedagógica de lo generado debe revisarla el profesor.
+- **Escritorio**: estructura Electron, almacenamiento local en archivo de usuario con copia anterior, IPC restringida, configuración de paquetes NSIS, DMG, AppImage y DEB. Aún no se han generado ni ensayado instaladores ni ejecutado el contenedor Electron. Consulta `docs/ESCRITORIO.md`.
 
 ## Inicio rápido
 
 1. Abre `index.html` con Chrome o Edge actualizado. No requiere instalar software ni conexión. Es el entorno **del profesorado**, no debe distribuirse al alumnado junto con bancos que contengan soluciones.
 2. En Inicio, pulsa **Cargar ejemplos de prueba**. Hay 28 actividades ficticias, cinco documentos y dos expedientes. Son ejemplos técnicos, no un banco curricular validado.
-3. En Banco de actividades, crea una actividad o importa un JSON individual, varios archivos o un banco. En Estándar y ayuda puedes descargar plantillas por tipo. Cada actividad debe disponer de solución verificable y asociación RA/CE.
+3. En **Programación docente**, registra primero el currículo completo del módulo y crea la programación del grupo. Distribuye todos los CE entre las UD (pueden repetirse o combinar RA), fija horas y periodo. Registra el alumnado con identificadores internos.
+
+   En Banco de actividades, crea una actividad o importa un JSON individual, varios archivos o un banco. En Estándar y ayuda puedes descargar plantillas por tipo. Cada actividad debe disponer de solución verificable y asociación RA/CE.
 4. En Documentos, incorpora facturas, extractos, plantillas DOCX/XLSX, imágenes, PDF, CSV o TXT. Los documentos se referencian por ID y se incluyen en el instrumento. No introduzcas documentos con datos reales de terceros.
-5. En Constructor, configura un portafolio (entrenamiento, práctica guiada, parte evaluable) o una prueba objetiva independiente. Elige módulo, fases, actividades, orden, intentos, puntuación, duración de examen, ayudas y pesos. Los expedientes se incorporan completos y en orden. Los identificadores de actividad no se repiten entre fases.
+5. Desde cada unidad de Programación docente, crea un portafolio o prueba, o genera actividades con el asistente de IA. En Constructor, configura un portafolio (entrenamiento, práctica guiada, parte evaluable) o una prueba objetiva independiente. Elige módulo, fases, actividades, orden, intentos, puntuación, duración de examen, ayudas y pesos. Los expedientes se incorporan completos y en orden. Los identificadores de actividad no se repiten entre fases.
 6. En Exportación, genera HTML autónomo o ZIP SCORM 1.2. Descarga también la **configuración JSON del instrumento** y conserva el proyecto docente. Los formatos del mismo instrumento, sin cambios, comparten identificador. Editar el instrumento genera una edición nueva.
 7. El alumnado abre solo el HTML exportado, o la actividad SCORM del Campus. Introduce nombre, identificador estable asignado por el docente (no DNI) y grupo. Resuelve los ejercicios, conserva copias de progreso y, al finalizar, entrega el **Informe para Studio (JSON)**. Puede imprimir/guardar el informe legible en PDF y descargar CSV.
-8. En Evaluación e informes, importa el JSON original del instrumento si todavía no está registrado; importa los informes del alumnado de uno en uno o en lote. Selecciona módulo, grupo e instrumentos. Configura ponderaciones (p. ej. 60/40), pesos de CE, criterio de superación y criterios esperados. Revisa las evidencias y descarga el CSV de calificaciones. Los resultados incompletos se identifican como provisionales.
-9. Guarda una copia JSON de todo el proyecto docente, incluidos instrumentos, banco, documentación e informes. El almacenamiento del navegador puede estar limitado o ser borrado. Utiliza un dispositivo y carpeta protegidos y no subas copias con datos de alumnado a GitHub.
+8. En Evaluación e informes, importa el JSON original del instrumento si todavía no está registrado; importa los informes del alumnado de uno en uno o en lote. Selecciona la programación, el ámbito (UD, periodo o módulo) y los instrumentos ordinarios. Configura ponderaciones (p. ej. 60/40), pesos de CE, criterio de superación y criterios esperados. Revisa las evidencias y descarga el CSV de calificaciones. Los resultados incompletos se identifican como provisionales.
+9. Si procede, abre la ficha del alumno y pulsa **Recuperar CE pendientes**. Selecciona los criterios y genera el instrumento individual; impide su exportación si falta alguno. Para una prueba final de todo el currículo, usa **Prueba final completa**. Importa los informes y revisa el detalle de la nota original y la vigente.
+10. Guarda una copia JSON de todo el proyecto docente, incluidos instrumentos, banco, documentación e informes. El almacenamiento del navegador puede estar limitado o ser borrado. Utiliza un dispositivo y carpeta protegidos y no subas copias con datos de alumnado a GitHub.
 
 ## Funcionalidades
 
@@ -41,24 +53,14 @@ Motor didáctico común de Administración y Gestión: elaboración, selección,
 python build.py
 python tests/test_roundtrip.py
 python tests/test_professional.py
+python tests/test_programming_recovery.py
+node --test desktop/bridge.test.cjs
 ```
 
-La aplicación no necesita Python ni Node para utilizarse; solo se emplean para construirla y probarla.
+La versión HTML no necesita Python ni Node para utilizarse; solo se emplean para construirla y probarla. Para la aplicación de escritorio consulta `docs/ESCRITORIO.md`.
 
-## Publicación en GitHub
+## Repositorio y seguridad
 
-Repositorio previsto: https://github.com/atreyu1968/studioFP360
-
-Descomprime el paquete en una carpeta local y sube su contenido a `main`. Desde la web de GitHub, Add file → Upload files. El `index.html` debe quedar en la raíz. Alternativamente, desde la carpeta descomprimida, en un repositorio remoto vacío y con Git autenticado:
-
-```bash
-git init -b main
-git add .
-git commit -m "AulaFP360 Studio: primera versión funcional v0.2"
-git remote add origin https://github.com/atreyu1968/studioFP360.git
-git push -u origin main
-```
-
-Si el remoto ya contiene commits, clónalo antes y copia los archivos encima; revisa diferencias y no uses push --force. La publicación mediante GitHub Pages es opcional: Settings → Pages → Deploy from a branch → main / (root). No publiques proyectos o informes personales.
+Repositorio: https://github.com/atreyu1968/studioFP360. La aplicación ejecutable en navegador se distribuye como `index.html`; las fuentes y los ensayos permiten reproducirla. No publiques proyectos o informes personales, bancos privados, credenciales ni datos del alumnado. No utilices push --force para actualizar el repositorio.
 
 Consulta `docs/VALIDACION.md` para el alcance real de los ensayos y las limitaciones. Versión de pruebas, no producción certificada.

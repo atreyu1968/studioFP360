@@ -9,6 +9,9 @@ demo=json.loads((root/'src/demo.json').read_text(encoding='utf-8'))
 def js(v):
     return json.dumps(v,ensure_ascii=False).replace('<','\\u003c').replace('\u2028','\\u2028').replace('\u2029','\\u2029')
 s=s.replace('__RUNTIME_STRING__',js(r),1).replace('__DEMO_JSON__',js(demo),1)
+s=s.replace('__PLANNING_SOURCE__',(root/'src/planning.js').read_text(encoding='utf-8'),1)
+s=s.replace('__RECOVERY_SOURCE__',(root/'src/recovery.js').read_text(encoding='utf-8'),1)
+s=s.replace('__AI_SOURCE__',(root/'src/ai.js').read_text(encoding='utf-8'),1)
 (root/'index.html').write_text(s,encoding='utf-8')
 if shutil.which('node'):
     with tempfile.TemporaryDirectory() as d:

@@ -4,3 +4,8 @@ __pycache__/
 *.local.json
 .env
 .env.*
+
+/node_modules/
+/dist/
+/workspace.json
+/workspace.json.bak

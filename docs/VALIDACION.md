@@ -1,4 +1,4 @@
-# Validación de AulaFP360 Studio v0.2
+# Validación de AulaFP360 Studio v0.3
 
 ## Comprobaciones efectivamente realizadas
 
@@ -21,3 +21,17 @@
 - Los tipos profesionales son plantillas de interacción; faltan simuladores especializados completos, propagación de resultados, ejercicios parametrizados, importación de XLS antiguo, revisión automática de formato y conexión con CoordinaFP. No se admiten respuestas abiertas extensas sin corrección objetiva.
 - El HTML autónomo contiene las soluciones; la consistencia de un informe no acredita que el estudiante no lo haya alterado. No usarlo como examen seguro sin supervisión y controles independientes.
 - La conectividad directa del entorno de construcción con GitHub está bloqueada. El paquete fuente se prepara para la publicación; no se ha realizado push del código al repositorio remoto desde este entorno.
+
+
+## Regresión 0.3: programación, recuperación, IA y escritorio
+
+Comprobaciones ejecutadas satisfactoriamente con `python build.py`, los tres scripts Playwright y `node --test desktop/bridge.test.cjs`:
+
+- Regresiones del expediente, exportación HTML/SCORM, penalización de prueba, recálculo y detección de duplicados, XLSX y DOCX: superadas.
+- Programación ficticia con 2 RA, 3 CE, dos UD (una mezcla RA), dos alumnos y lista independiente de entregas. Rechazo de instrumento sin cobertura total de la UD. Cien semillas verificaron la selección de un ejercicio por cada CE exigido.
+- Alumno A: nota ordinaria 0 en CE1.a, 10 en los demás; recuperación individual con resultado bruto 10, tope 7. Nota vigente 7, media del módulo 9, registro original conservado. El alumno B, sin entregas, conserva nota pendiente.
+- Rechazo de informe de recuperación cuyo identificador no coincide con su destinatario. Prueba final de B: rechazo si falta un CE; escala sobre 6, tres CE correctos, nota 6 y evaluación completa. No modifica la nota de A.
+- Asistente IA: generación de prompt, validación de respuesta JSON sintética, separación del borrador y publicación en el banco tras confirmación humana. No se ha llamado a un proveedor real.
+- Escritorio: tres pruebas unitarias del puente Node (guardado atómico/copia/rechazo de JSON no válido; validación de proveedor y endpoint; solicitud y respuesta simuladas). No son una prueba de Electron ejecutándose, ni del almacenamiento del navegador.
+
+Pendiente: compilar y probar instaladores Windows/macOS/Linux; firmar/notarizar cuando corresponda; comprobar red, persistencia, recuperación de copias, vista previa, descarga y API reales dentro de Electron; probar SCORM en Campus; validar currículos oficiales y contenidos antes de utilizarlos en evaluación real. El programa no sustituye las reglas de la programación aprobada ni el juicio del docente. En HTML/SCORM offline los datos y las soluciones pueden ser manipulados. El tope o escala no equivale automáticamente a una regla administrativa de calificación.

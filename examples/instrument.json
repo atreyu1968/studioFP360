@@ -11,7 +11,7 @@
   "weights": {},
   "stages": [
     {
-      "id": "fase-phmzv7-1bhp795",
+      "id": "fase-1yxjjff-qwdeej",
       "kind": "assessment",
       "label": "Portafolio evaluable",
       "pool": [
@@ -29,6 +29,47 @@
       "hints": false,
       "showSolutions": true
     }
+  ],
+  "coverageVersion": 1,
+  "curriculum": {
+    "moduleCode": "0441",
+    "source": "Datos ficticios de ensayo · no currículo oficial",
+    "version": "DEMO-0.3",
+    "confirmed": true,
+    "demo": true,
+    "criteria": [
+      {
+        "ra": "RA-DEMO",
+        "ce": "CE-DEMO.a"
+      },
+      {
+        "ra": "RA-DEMO",
+        "ce": "CE-DEMO.b"
+      },
+      {
+        "ra": "RA-DEMO-OTROS",
+        "ce": "CE-DEMO.c"
+      },
+      {
+        "ra": "RA-DEMO-OTROS",
+        "ce": "CE-DEMO.d"
+      },
+      {
+        "ra": "RA-DEMO-OTROS",
+        "ce": "CE-DEMO.e"
+      },
+      {
+        "ra": "RA-DEMO-OTROS",
+        "ce": "CE-DEMO.g"
+      },
+      {
+        "ra": "RA-DEMO-OFIMATICA",
+        "ce": "CE-DEMO.h"
+      }
+    ]
+  },
+  "primaryRAs": [
+    "RA-DEMO"
   ],
   "schemaVersion": "1.0",
   "items": [
@@ -193,5 +234,5 @@
       "base64": "RmVjaGE7Q29uY2VwdG87Q2FyZ287QWJvbm87U2FsZG8KMjAyNy0wMy0wMTtTYWxkbyBpbmljaWFsOzA7MDs1MDAwCjIwMjctMDMtMDc7VHJhbnNmZXJlbmNpYSBGLTAwMTsxNjA1OzA7MzM5NQoyMDI3LTAzLTMxO0NvbWlzaW9uIGJhbmNhcmlhOzE1OzA7MzM4MAo="
     }
   ],
-  "packageId": "pkg-1c5eqma-1geo76o"
+  "packageId": "pkg-1mp7rxv-1awwv0d"
 }
