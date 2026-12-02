@@ -19,7 +19,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     shutil.copyfile(root/'index.html',studio)
     p=page(studio)
     assert p.evaluate('isSecureContext && !!crypto.subtle')
-    p.evaluate("""async()=>{loadDemo();const salt='0123456789abcdef0123456789abcdef';SETTINGS.pinVerifier={algorithm:'PBKDF2-SHA256',iterations:120000,salt,hash:await derivePin('1029384756',salt)};DB.project.supervised=true;DB.project.backupEvery=1;DB.project.kind='exam';DB.project.stages=[{...newStage('exam'),pool:['demo-num'],count:1}]}""")
+    p.evaluate("""async()=>{loadDemo();const salt='0123456789abcdef0123456789abcdef';SETTINGS.pinVerifier={algorithm:'PBKDF2-SHA256',iterations:120000,salt,hash:await derivePin('1029384756',salt)};DB.project.supervised=true;DB.project.backupEvery=1;DB.project.kind='exam';const q=item('demo-num');DB.project.curriculum={...demoCurriculum(q.moduleCode),criteria:demoCurriculum(q.moduleCode).criteria.filter(c=>c.ra===q.ra&&c.ce===q.ce)};DB.project.primaryRAs=[q.ra];DB.project.stages=[{...newStage('exam'),pool:['demo-num'],count:1}]}""")
     assert not p.evaluate('validateProject().err'),p.evaluate('validateProject()')
     with p.expect_download() as di:
         p.evaluate("exportFormat('offline')")
