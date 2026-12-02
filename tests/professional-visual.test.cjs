@@ -40,3 +40,10 @@ test('IGIC: clase no admitida',()=>{assert.throws(()=>vm.runInContext("(()=>{con
 test('IGIC: paginación de operaciones',async()=>{const p=await render('igic_return',60);assert.ok(Number(p.match(/\/Count (\d+)/)[1])>1);assert.match(p,/OPERACI.N 60/);assert.match(p,/Total cuotas repercutidas/);});
 test('rectificativa: fecha original posterior',async()=>{await assert.rejects(payment('corrective_invoice',{fechaOriginal:'2026-03-11'}),/rectificación/);});
 test('anticipo: base positiva',async()=>{await assert.rejects(payment('advance_invoice',{base:0}),/positiva/);});
+
+for(const kind of ['loan_schedule','asset_schedule'])test('cuadro '+kind,async()=>{const p=await payment(kind);assert.match(p,/^%PDF-1\.4/);assert.match(p,/A COMPLETAR/);assert.match(p,/%%EOF/);});
+for(const kind of ['inventory','suppliers','carriage','cash_budget'])test('operaciones '+kind,async()=>{const p=await render(kind);assert.match(p,/^%PDF-1\.4/);assert.match(p,/DATOS DE PARTIDA/);assert.match(p,/NO OFICIAL/);});
+test('préstamo: frecuencia inválida',async()=>{await assert.rejects(payment('loan_schedule',{frecuencia:5}),/frecuencia/);});
+test('inmovilizado: residual superior al coste',async()=>{await assert.rejects(payment('asset_schedule',{residual:101}),/residual/);});
+test('préstamo extenso: varias páginas',async()=>{const p=await payment('loan_schedule',{periodos:600});assert.ok(Number(p.match(/\/Count (\d+)/)[1])>1);assert.match(p,/\(600\)/);});
+test('carta de porte: entrega previa',async()=>{await assert.rejects(payment('carriage',{entrega:'2026-03-09'}),/fechas/);});
