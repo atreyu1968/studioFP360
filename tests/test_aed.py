@@ -21,7 +21,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     assert 'índice' in p.locator('#modalBody').inner_text()
     assert p.evaluate('(DB.typeTemplates||[]).length===0')
     p.locator('#aedRaw').fill(json.dumps(t));p.get_by_role('button',name='Validar definición',exact=True).click()
-    p.get_by_role('button',name='Probar ejemplo',exact=True).click()
+    p.locator('#modal').get_by_role('button',name='Probar ejemplo',exact=True).click()
     frame=p.frame_locator('#modal iframe')
     frame.locator('#student').fill('Alumno ficticio')
     frame.locator('#studentId').fill('DEMO-01')
