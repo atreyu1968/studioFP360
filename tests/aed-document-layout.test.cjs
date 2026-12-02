@@ -41,3 +41,19 @@ test('nómina: devengos, deducciones, bases y líquido',()=>{
 test('etiquetas ambiguas no pierden ni duplican campos',()=>{
  const c=setup();assert.equal(vm.runInContext("(()=>{const q={type:'fields',data:{fields:[{label:'Total'},{label:'Total factura'}]}};q.data.documentLayout=aedDocumentSpec(q,proDocExample('invoice','pdf'));return aedDocumentErrors(q).length})()",c),0);
 });
+
+for(const [kind,type] of [['igic_return','tax_return'],['withholding_return','tax_return'],['corporation_tax','tax_return'],['inventory','stock_valuation'],['loan_schedule','finance'],['asset_schedule','finance'],['cash_budget','treasury'],['bank','reconciliation'],['suppliers','document_form'],['settlement','payroll']])test('extensión interactiva '+kind,()=>{
+ const c=setup();c.kind=kind;c.type=type;
+ const q=vm.runInContext("(()=>{const q={type,data:{fields:[{label:'Resultado adicional',kind:'number',correct:123456.78,tolerance:.01}]}};q.data.documentLayout=aedDocumentSpec(q,proDocExample(kind,'pdf'));return q})()",c);c.q=q;
+ assert.ok(q.data.documentLayout);assert.equal(vm.runInContext('aedDocumentErrors(q).length',c),0);
+ const html=vm.runInContext("aedDocumentHTML(q,()=>'<input data-answer>')",c);assert.equal((html.match(/data-answer/g)||[]).length,1);assert.ok(!html.includes('123456.78'));
+});
+test('identificador estable prevalece sobre etiqueta',()=>{
+ const c=setup();const q=vm.runInContext("(()=>{const q={type:'tax_return',data:{fields:[{label:'Importe solicitado',slot:'total.output'},{label:'Resultado',slot:'total.result'}]}};q.data.documentLayout=aedDocumentSpec(q,proDocExample('igic_return','pdf'));return q})()",c);c.q=q;
+ assert.equal(vm.runInContext('aedDocumentErrors(q).length',c),0);assert.equal(q.data.documentLayout.blocks.find(b=>b.title==='Liquidación').rows[0][1].answer,0);
+});
+test('cuadro financiero conserva índices y orden',()=>{
+ const c=setup();const q=vm.runInContext("(()=>{const q={type:'finance',data:{fields:[{label:'Interés segunda cuota',slot:'calc.2.interest'},{label:'Capital pendiente primera cuota',slot:'calc.1.closing'}]}};q.data.documentLayout=aedDocumentSpec(q,proDocExample('loan_schedule','pdf'));return q})()",c);c.q=q;
+ assert.equal(vm.runInContext('aedDocumentErrors(q).length',c),0);const rows=q.data.documentLayout.blocks.find(b=>b.title==='Cuadro de amortización').rows;assert.equal(rows[0][5].answer,1);assert.equal(rows[1][2].answer,0);
+});
+test('identificadores duplicados rechazados',()=>{const c=setup();assert.ok(vm.runInContext("(()=>{const q={type:'tax_return',data:{fields:[{label:'A',slot:'total.result'},{label:'B',slot:'total.result'}]}};q.data.documentLayout=aedDocumentSpec(q,proDocExample('igic_return','pdf'));return aedDocumentErrors(q).length})()",c)>0)});
