@@ -72,7 +72,7 @@ Solo JSON declarativo. No se admite JavaScript, macros, HTML ejecutable, scripts
 function typeExampleFieldNumber(label,correct,tolerance=0.01){return{label,kind:'number',correct,tolerance}}
 function typeExampleFieldText(label,accepted){return{label,kind:'text',accepted}}
 function typeExampleFieldSelect(label,options,accepted){return{label,kind:'select',options,accepted}}
-function typeExampleData(type){
+function typeExampleData(type){if(type==='aed')return aedExampleData();
  const N=typeExampleFieldNumber,T=typeExampleFieldText,S=typeExampleFieldSelect;
  if(type==='single')return{options:[{id:'a',text:'100,00 €'},{id:'b',text:'107,00 €'},{id:'c',text:'170,00 €'}],correct:'b'};
  if(type==='multi')return{options:[{id:'a',text:'Pedido'},{id:'b',text:'Factura'},{id:'c',text:'Albarán'},{id:'d',text:'Nómina'}],correct:['b','c']};
@@ -125,7 +125,7 @@ function typeExampleData(type){
  if(FT.includes(type))return{fields:[N('Resultado (€)',107),T('Documento',['Factura'])]};
  return blankData(type);
 }
-function typeExampleSpec(type){
+function typeExampleSpec(type){if(type==='aed')return aedSpec();
  const common={
  single:{title:'Cálculo del total de factura',prompt:'Base imponible 100 € e IGIC 7 %. ¿Cuál es el total?',feedback:'La cuota es 7 € y el total 107 €.',hints:['Calcula el 7 % de 100 €.','Suma la cuota a la base.']},
  multi:{title:'Documentos del ciclo de compra',prompt:'Selecciona los dos documentos que justifican una compra y su recepción.',feedback:'La factura documenta la operación y el albarán acredita la entrega.',hints:['Distingue documentos comerciales y laborales.']},
@@ -236,7 +236,7 @@ function typeTemplateEditorControls(q){
  return'<div class="notice"><b>Plantillas importadas · '+esc(TYPES[q.type])+'</b><div class="row"><select id="typeTemplateChoice">'+templates.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+' · v'+esc(t.version)+'</option>').join('')+'</select><button onclick="typeTemplateApply($(\'typeTemplateChoice\').value)">Aplicar plantilla</button></div></div>';
 }
 function typeExamplePackage(type){
- const q=typeExampleActivity(type),p={...clone(BASE.project),coverageVersion:0,stageCoverageVersion:0,curriculum:null,planning:null,primaryRAs:[],kind:'portfolio',title:'Ejemplo · '+q.title,moduleCode:q.moduleCode,moduleName:q.moduleName,stages:[{...newStage('assessment'),pool:[q.id],count:1,hints:true,showSolutions:true}]};
+ const q=typeExampleActivity(type),p={...clone(BASE.project),coverageVersion:0,stageCoverageVersion:0,curriculum:null,planning:null,primaryRAs:[],kind:'portfolio',supervised:false,title:'Ejemplo · '+q.title,moduleCode:q.moduleCode,moduleName:q.moduleName,stages:[{...newStage('assessment'),pool:[q.id],count:1,hints:true,showSolutions:true}]};
  return build(p,[q],[]);
 }
 function typeExamplePreview(type){
@@ -252,7 +252,7 @@ function renderTypeTemplates(){
  const imported=DB.typeTemplates||[],examples=Object.entries(TYPES).map(([type,label])=>'<div class="step"><b>'+esc(label)+'</b><div class="muted">'+esc(type)+'</div><p>'+esc(typeExampleSpec(type).title)+'</p><div class="row"><button onclick="typeExamplePreview('+js(type)+')">Probar ejemplo</button><button onclick="typeTemplateDownloadExample('+js(type)+')">Descargar plantilla JSON</button></div></div>').join('');
  const custom=imported.length?imported.map(t=>'<div class="fileline"><span class="pill">'+esc(t.type)+'</span><div class="name"><b>'+esc(t.name)+'</b><div class="muted">'+esc(t.description)+' · v'+esc(t.version)+'</div></div><button onclick="typeTemplateExport('+js(t.id)+')">Exportar</button><button class="danger" onclick="typeTemplateDelete('+js(t.id)+')">Eliminar</button></div>').join(''):empty('Todavía no has importado plantillas propias.');
  const actions='<button onclick="typeTemplateGuideDownload()">Descargar guía de compatibilidad</button><button onclick="typeTemplateExportExamples()">Descargar ejemplos de todos los tipos</button><button onclick="typeTemplateExportAll()" '+(imported.length?'':'disabled')+'>Exportar mis plantillas</button><button class="primary" onclick="typeTemplateImportClick()">Importar plantillas JSON</button>';
- return head('Plantillas y ejemplos de ejercicios','Importa bases reutilizables y prueba los tipos de interacción disponibles.',actions)+
+ return head('Plantillas y ejemplos de ejercicios','Importa bases reutilizables y prueba los tipos de interacción disponibles.',actions)+aedCatalogHTML()+
  '<div class="card"><h2>Importación de plantillas</h2><p>Admite una plantilla o un paquete JSON AulaFP360 v1.0. Cada plantilla debe utilizar un tipo de interacción ya implementado y superar la validación de sus datos de corrección. No se ejecuta código importado.</p><p><b>Para utilizar una plantilla:</b> abre el Banco de actividades, crea una actividad, selecciona módulo, RA, CE y tipo; después podrás aplicar la plantilla desde el editor.</p><p class="muted">Cada actividad conserva su propia identificación curricular, autoría y declaración de derechos.</p></div>'+
  '<div class="card"><h2>Mis plantillas importadas · '+imported.length+'</h2>'+custom+'</div>'+
  '<div class="card"><h2>Galería de ejemplos · '+Object.keys(TYPES).length+' tipos</h2><p class="muted">Cada ejemplo se abre en una vista interactiva aislada. Puedes descargar su plantilla JSON, modificarla e importarla de nuevo.</p><div class="grid">'+examples+'</div></div>';
