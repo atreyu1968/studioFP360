@@ -89,11 +89,13 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
       }
     }""")
     assert frame2.locator('[data-aed-sort] input[data-acct-index]').input_value()=='["receive","check","record","archive"]'
-    frame2.get_by_role('button',name='Comprobar respuesta',exact=True).click()
-    assert frame2.locator('.metric').inner_text()=='10'
     # Formula display updates to blank when its referenced input is cleared.
     frame2.locator('[aria-label="Precio unitario (€)"]').fill('')
     assert frame2.locator('[data-aed-formula="2"]').inner_text()=='—'
+    frame2.locator('[aria-label="Precio unitario (€)"]').fill('100')
+    frame2.get_by_role('button',name='Comprobar respuesta',exact=True).click()
+    frame2.get_by_role('button',name='Finalizar fase',exact=True).click()
+    assert frame2.evaluate('S.completed && results().grade===10')
     assert not errors,errors
     print('AED: prompt, validación, ZIP, catálogo, corrección parcial, estructura fija, ordenación accesible y fórmulas dinámicas: OK')
     browser.close()
