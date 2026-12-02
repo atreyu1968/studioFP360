@@ -8,6 +8,9 @@ s=(root/'src/studio.template.html').read_text(encoding='utf-8')
 layout=(root/'src/aed-document-layout.js').read_text(encoding='utf-8')
 r=r.replace('__AED_DOCUMENT_LAYOUT_SOURCE__',layout,1)
 s=s.replace('__AED_DOCUMENT_LAYOUT_SOURCE__',layout,1)
+mixed=(root/'src/aed-mixed.js').read_text(encoding='utf-8')
+r=r.replace('__AED_MIXED_SOURCE__',mixed,1)
+s=s.replace('__AED_MIXED_SOURCE__',mixed,1)
 version=json.loads((root/'package.json').read_text(encoding='utf-8'))['version']
 if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?',version):
     raise ValueError('Versión de Studio inválida')
