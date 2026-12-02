@@ -33,9 +33,17 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     frame.get_by_label('Saldo ajustado (€)',exact=True).fill('1085')
     frame.get_by_label('¿Coinciden los saldos?',exact=True).select_option('Sí')
     assert frame.locator('[data-answer]').count()==4
+    frame.get_by_role('button',name='Comprobar respuesta',exact=True).click()
+    runtime=p.frames[-1]
+    assert runtime.evaluate('entry().locked && entry().score===1')
+    frame.get_by_role('button',name='Finalizar fase',exact=True).click()
+    assert runtime.evaluate('S.completed && results().grade===10')
+    evidence=runtime.evaluate("({pack:P,report:{format:'aulafp360-report',schemaVersion:'1.0',packageId:P.packageId,reportId:S.reportId,studentId:S.studentId,student:S.student,group:S.group,seed:S.seed,started:S.started,completedAt:S.completedAt,mode:MODE,lists:S.lists,entries:S.entries,closed:S.closed,summary:results(),supervision:null}})")
+    assert p.evaluate("(x)=>{DB.instruments.push(x.pack);const v=verifyReport(x.report);DB.instruments.pop();return v.result.grade===10}",evidence)
     p.get_by_role('button',name='Volver al diseñador',exact=True).click()
     p.get_by_role('button',name='Incorporar al catálogo',exact=True).click()
     assert p.evaluate("DB.typeTemplates.length===1 && DB.typeTemplates[0].type==='aed'")
+    assert p.evaluate("async()=>{const t=aedExampleTemplate(),blob=aedPackage(t),restored=await aedReadZip(blob);return same(t,restored)&&aedTests(restored).every(x=>Math.abs(x.expected-x.actual)<1e-9)}")
     assert p.evaluate("""()=>{const q={type:'aed',data:aedExampleData(),partial:true};return assessFraction(q,['15','100','1085','Sí'])===1&&assessFraction(q,['15','100','0','Sí'])===.75&&assessFraction(q,['','','',''])===0}""")
     # Compiled learner runtime uses the same canonical field order, even when blocks reorder their indices.
     data=p.evaluate("""()=>{let d=aedExampleData();d.blocks[2].indices=[1,0];return d}""")
@@ -48,6 +56,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     p.evaluate("$('modal').close();go('ai')")
     p.evaluate("aiForm.type='aed';render()")
     assert p.get_by_label('Diseño AED de referencia').count()==1
+    assert p.evaluate("()=>{const q={type:'aed',data:aedExampleData(),partial:false};return assessFraction(q,['15','100','1085','Sí','extra'])===0}")
     assert not errors,errors
-    print('AED: prompt, rechazo de índices y código, vista interactiva, catálogo, puntuación parcial y reutilización de estructura: OK')
+    print('AED: prompt, rechazo de índices y código, vista interactiva y recalificación docente, ZIP, catálogo, puntuación parcial y reutilización de estructura: OK')
     browser.close()
