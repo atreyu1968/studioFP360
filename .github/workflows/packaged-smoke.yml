@@ -1,0 +1,54 @@
+name: Comprobar binarios RC2
+on:
+  push:
+    branches: ['mejora/**']
+    paths:
+      - '.github/workflows/packaged-smoke.yml'
+      - 'tests/check_packaged.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  comprobar:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: studio-candidato-windows-x64
+            kind: portable
+          - os: windows-latest
+            artifact: studio-candidato-windows-x64
+            kind: setup
+          - os: ubuntu-latest
+            artifact: studio-candidato-linux-x64
+            kind: appimage
+          - os: ubuntu-latest
+            artifact: studio-candidato-linux-x64
+            kind: deb
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: 46853968726
+          github-token: ${{ github.token }}
+          path: candidate
+      - run: python -m pip install playwright
+      - name: Ejecutar distribución Windows
+        if: runner.os == 'Windows'
+        run: python tests/check_packaged.py candidate ${{ matrix.kind }}
+      - name: Ejecutar contenido del paquete Linux
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python tests/check_packaged.py candidate ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prueba-binario-${{ matrix.kind }}
+          path: packaged-evidence/
+          if-no-files-found: error
