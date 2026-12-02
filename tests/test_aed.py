@@ -61,6 +61,9 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     advanced=p.evaluate("aedAdvancedExampleTemplate()")
     assert p.evaluate("(t)=>aedErrors(t.data).length===0",advanced)
     assert p.evaluate("(t)=>aedTests(t).every(x=>Math.abs(x.expected-x.actual)<1e-9)",advanced)
+    assert '300' in p.evaluate("(t)=>editorialSolution({...newItem('aed'),...t})",advanced)
+    assert p.evaluate("""(t)=>{const base=clone(t.data);base.blocks[2].expression={op:'add',left:{field:0},right:{value:5}};const variant=clone(base);variant.blocks[2].expression.right.value=8;return aedMatchesLayout(variant,base)}""",advanced)
+    assert p.evaluate("""(t)=>{const base=clone(t.data);const variant=clone(base);variant.blocks[2].label='Etiqueta modificada';return !aedMatchesLayout(variant,base)}""",advanced)
     badformula=json.loads(json.dumps(advanced));badformula['data']['blocks'][-1]['expression']={'op':'eval','code':'alert(1)'}
     assert p.evaluate("(d)=>aedErrors(d).length>0",badformula['data'])
     badformula=json.loads(json.dumps(advanced));badformula['data']['blocks'][-1]['expression']={'op':'div','left':{'field':0},'right':{'field':3}}
