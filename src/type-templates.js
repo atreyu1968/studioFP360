@@ -90,14 +90,14 @@ function typeExampleData(type){
   return{fields:accountingDefaultFields(type).map(f=>({...f,correct:values[f.label.split(' | ').pop()]??0}))};
  }
  if(type==='trial_balance'){
-  const values={'400 · Proveedores | Sumas Debe':0,'400 · Proveedores | Sumas Haber':107,'400 · Proveedores | Saldo deudor':0,'400 · Proveedores | Saldo acreedor':107,'572 · Bancos | Sumas Debe':107,'572 · Bancos | Sumas Haber':0,'572 · Bancos | Saldo deudor':107,'572 · Bancos | Saldo acreedor':0,'TOTAL | Sumas Debe':107,'TOTAL | Sumas Haber':107,'TOTAL | Saldo deudor':0,'TOTAL | Saldo acreedor':0};
+  const values={'400 · Proveedores | Sumas Debe':0,'400 · Proveedores | Sumas Haber':107,'400 · Proveedores | Saldo deudor':0,'400 · Proveedores | Saldo acreedor':107,'572 · Bancos | Sumas Debe':107,'572 · Bancos | Sumas Haber':0,'572 · Bancos | Saldo deudor':107,'572 · Bancos | Saldo acreedor':0,'TOTAL | Sumas Debe':107,'TOTAL | Sumas Haber':107,'TOTAL | Saldo deudor':107,'TOTAL | Saldo acreedor':107};
   return{fields:accountingDefaultFields(type).map(f=>({...f,correct:values[f.label]??0}))};
  }
  if(type==='annual_accounts'){
   const values={'Balance de situación · Activo | Importe':5000,'Balance de situación · Patrimonio neto | Importe':2000,'Balance de situación · Pasivo | Importe':3000,'Pérdidas y ganancias · Ingresos | Importe':1000,'Pérdidas y ganancias · Gastos | Importe':700,'Pérdidas y ganancias · Resultado | Importe':300};
   return{fields:accountingDefaultFields(type).map(f=>({...f,correct:values[f.label]??0}))};
  }
- if(type==='xlsx_submission')return{fields:[{label:'Hoja1!B2',kind:'number',correct:107,tolerance:0.01},{label:'Hoja1!B3 | fórmula',kind:'text',accepted:['=B1*7%']}]};
+ if(type==='xlsx_submission')return{fields:[{label:'Hoja1!B2',kind:'number',correct:7,tolerance:0.01},{label:'Hoja1!B3 | fórmula',kind:'text',accepted:['=B1+B2']}]};
  if(type==='docx_submission')return{fields:[{label:'Párrafo 1',kind:'text',accepted:['Factura nº F-2026-001']},{label:'Contiene',kind:'text',accepted:['Total de la factura: 107,00 €']}]};
  const examples={
   fields:{title:'Formulario de factura',prompt:'Completa una factura con base imponible de 100 € e IGIC del 7%.',data:{fields:[N('Base imponible (€)',100),N('Cuota IGIC (€)',7),N('Total factura (€)',107),S('Tipo impositivo',['0 %','3 %','7 %'],['7 %'])]}},
