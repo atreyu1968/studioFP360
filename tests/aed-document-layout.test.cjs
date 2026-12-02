@@ -19,3 +19,25 @@ for(const [kind,type] of [['invoice','document_form'],['payroll','payroll']])tes
 test('rechaza referencias duplicadas',()=>{const c=setup();assert.ok(vm.runInContext("(()=>{const q={type:'fields',data:{fields:[{},{}],documentLayout:{version:1,kind:'invoice',title:'Factura',blocks:[{title:'Datos',rows:[['A',{answer:0}],['B',{answer:0}]]}]}}};return aedDocumentErrors(q).length})()",c)>0)});
 test('escapa texto de origen',()=>{const c=setup();const html=vm.runInContext("(()=>{const q={type:'fields',data:{fields:[{label:'Total'}]}};const d=proDocExample('invoice','pdf');d.issuer='<script>no ejecutar</script>';q.data.documentLayout=aedDocumentSpec(q,d);return aedDocumentHTML(q,()=>'<input>')})()",c);assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'))});
 test('actividad contable tradicional conserva diseño',()=>{const c=setup();assert.equal(vm.runInContext("aedDocumentSpec({type:'journal',data:{}},proDocExample('invoice','pdf'))",c),null)});
+
+test('factura: ubicación por partida y resumen fiscal',()=>{
+ const c=setup();
+ const q=vm.runInContext("(()=>{const q={type:'document_form',data:{fields:['Línea 1 | Unidades','Línea 1 | Importe','Base imponible','Cuota IGIC','Total factura','Observación adicional'].map(label=>({label,kind:'number',correct:100,tolerance:.01}))}};q.data.documentLayout=aedDocumentSpec(q,proDocExample('invoice','pdf'));return q})()",c);c.q=q;
+ assert.equal(vm.runInContext('aedDocumentErrors(q).length',c),0);
+ const b=q.data.documentLayout.blocks;const part=b.find(x=>x.title==='Partidas');assert.equal(part.rows[0][2].answer,0);assert.equal(part.rows[0][5].answer,1);
+ assert.equal(b.find(x=>x.title==='Resumen comercial').rows[0][1].answer,2);
+ assert.equal(b.find(x=>x.title==='Liquidación del impuesto').rows[0][1].answer,3);
+ assert.equal(b.find(x=>x.title==='Total factura').rows[0][1].answer,4);
+ assert.equal(b.find(x=>x.title==='Otros campos solicitados').rows[0][1].answer,5);
+});
+test('nómina: devengos, deducciones, bases y líquido',()=>{
+ const c=setup();const q=vm.runInContext("(()=>{const q={type:'payroll',data:{fields:['Salario base','Total devengado','Retención IRPF','BCCC','Salario neto'].map(label=>({label,kind:'number',correct:123456.78,tolerance:.01}))}};q.data.documentLayout=aedDocumentSpec(q,proDocExample('payroll','pdf'));return q})()",c);c.q=q;
+ assert.equal(vm.runInContext('aedDocumentErrors(q).length',c),0);
+ const b=q.data.documentLayout.blocks;assert.equal(b.find(x=>x.title==='I. Devengos').rows[0][1].answer,0);
+ assert.equal(b.find(x=>x.title==='II. Deducciones').rows[1][1].answer,2);
+ assert.equal(b.find(x=>x.title==='III. Bases de cotización').rows[0][1].answer,3);
+ assert.equal(b.find(x=>x.title==='IV. Líquido a percibir').rows[0][1].answer,4);
+});
+test('etiquetas ambiguas no pierden ni duplican campos',()=>{
+ const c=setup();assert.equal(vm.runInContext("(()=>{const q={type:'fields',data:{fields:[{label:'Total'},{label:'Total factura'}]}};q.data.documentLayout=aedDocumentSpec(q,proDocExample('invoice','pdf'));return aedDocumentErrors(q).length})()",c),0);
+});
