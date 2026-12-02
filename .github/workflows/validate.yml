@@ -28,7 +28,10 @@ jobs:
       - name: Pruebas Python
         run: |
           set -e
-          for test in tests/test_*.py; do python "$test"; done
+          python tests/test_roundtrip.py
+          for test in tests/test_*.py; do
+            if [ "$test" != "tests/test_roundtrip.py" ]; then python "$test"; fi
+          done
       - name: Conservar HTML validado
         uses: actions/upload-artifact@v4
         with:
