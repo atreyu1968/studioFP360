@@ -50,6 +50,11 @@ with sync_playwright() as pw:
         assert actions.bounding_box()['y']+actions.bounding_box()['height']<=h+1
         q.locator('#calcBtn').click()
         calc=q.locator('#calculator').bounding_box()
+        assert q.locator('#calculator > .row').evaluate("(e)=>getComputedStyle(e).flexWrap")== 'nowrap'
+        assert q.locator('.acct-journal').evaluate("(e)=>getComputedStyle(e).tableLayout")== 'fixed'
+        debit=q.locator('.acct-journal thead th').nth(2).bounding_box()['width']
+        credit=q.locator('.acct-journal thead th').nth(3).bounding_box()['width']
+        assert abs(debit-credit)<=2,(w,h,debit,credit)
         assert calc['x']>=0 and calc['y']>=0 and calc['x']+calc['width']<=w+1 and calc['y']+calc['height']<=h+1
         q.screenshot(path=str(out/f'alumnado-{w}x{h}.png'))
         q.locator('#studentNavToggle').click()
