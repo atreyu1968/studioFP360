@@ -10,7 +10,11 @@ permissions:
   contents: read
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,5 +25,12 @@ jobs:
           python-version: '3.12'
       - run: python build.py
       - run: npm install --no-audit --no-fund
-      - name: Ejecutar aplicación con perfil temporal
+      - name: Ejecutar Electron en Linux
+        if: runner.os == 'Linux'
         run: xvfb-run -a ./node_modules/.bin/electron --no-sandbox desktop/smoke.cjs
+      - name: Ejecutar Electron en Windows y macOS
+        if: runner.os != 'Linux'
+        run: npx --no-install electron desktop/smoke.cjs
+      - name: Comprobar almacenamiento portable Windows
+        if: runner.os == 'Windows'
+        run: npx --no-install electron desktop/smoke.cjs --studio-test-portable
