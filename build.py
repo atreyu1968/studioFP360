@@ -25,6 +25,7 @@ s=s.replace('__ACCOUNTING_CYCLE_SOURCE__',(root/'src/accounting-cycle.js').read_
 s=s.replace('__ACCOUNTING_PORTFOLIO_SOURCE__',(root/'src/accounting-portfolio.js').read_text(encoding='utf-8'),1)
 s=s.replace('__GENERAL_GENERATION_SOURCE__',(root/'src/general-generation.js').read_text(encoding='utf-8'),1)
 s=s.replace('__PROFESSIONAL_DOCUMENTS_SOURCE__',(root/'src/professional-documents.js').read_text(encoding='utf-8'),1)
+s=s.replace('__ENTERPRISE_SOURCE__',(root/'src/enterprise.js').read_text(encoding='utf-8'),1)
 (root/'index.html').write_text(s,encoding='utf-8')
 if shutil.which('node'):
     with tempfile.TemporaryDirectory() as d:
