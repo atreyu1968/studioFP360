@@ -26,6 +26,12 @@ jobs:
         run: |
           npm install --prefix /tmp/aed-browser --no-audit --no-fund playwright@1.58.2
           /tmp/aed-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Compilar versión anterior RC3 para prueba de migración
+        uses: actions/checkout@v4
+        with:
+          ref: 70bb442f422dea983dcdbe9b1e80b1c1c52420e9
+          path: rc3
+      - run: python rc3/build.py
       - name: Auditoría funcional de navegador
         run: |
           python -m http.server 8765 --bind 127.0.0.1 > /tmp/aed-http.log 2>&1 &
@@ -33,6 +39,7 @@ jobs:
           trap 'kill "$SERVER_PID" || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/index.html -o /dev/null && break; sleep 1; done
           NODE_PATH=/tmp/aed-browser/node_modules node tests/browser-audit.cjs
+          NODE_PATH=/tmp/aed-browser/node_modules node tests/rc3-migration-audit.cjs
       - name: Conservar captura de auditoría
         if: always()
         uses: actions/upload-artifact@v4
