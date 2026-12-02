@@ -4,6 +4,11 @@ on:
     branches: [main, 'mejora/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      empaquetar:
+        description: Generar distribuciones de escritorio después de superar la validación
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -37,4 +42,52 @@ jobs:
         with:
           name: studio-validado
           path: index.html
+          if-no-files-found: error
+      - name: Conservar evidencias de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencias-pruebas
+          path: tests/output/
+          if-no-files-found: warn
+  escritorio:
+    if: github.event_name == 'workflow_dispatch' && inputs.empaquetar
+    needs: validar
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows-x64
+            command: npx --no-install electron-builder --win nsis portable --x64 --publish never
+          - os: ubuntu-latest
+            target: linux-x64
+            command: npx --no-install electron-builder --linux AppImage deb --x64 --publish never
+          - os: macos-latest
+            target: macos
+            command: npx --no-install electron-builder --mac dmg --x64 --arm64 --publish never
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-validado
+          path: .
+      - name: Instalar dependencias de escritorio
+        run: npm install --no-audit --no-fund
+      - name: Generar distribución candidata
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: ${{ matrix.command }}
+      - name: Conservar distribución candidata
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-candidato-${{ matrix.target }}
+          path: |
+            dist/*.exe
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.dmg
           if-no-files-found: error
