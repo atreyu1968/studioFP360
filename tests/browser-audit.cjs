@@ -133,6 +133,71 @@ const assert=require('node:assert/strict');
   });
   assert.equal(share.items,2);assert.equal(share.instruments,1);assert.equal(share.unchanged,true);assert.equal(share.template,'PLANTILLA');assert.equal(share.group,'Destino ficticio');assert.equal(share.copies,2);assert.equal(share.caseCount,1);assert.deepEqual(share.steps,[1,2]);assert.equal(share.sameDoc,true);assert.equal(share.sameSolution,true);assert.equal(share.samePhase,true);assert.deepEqual(share.valid,[]);assert.equal(share.repeatItems,0);assert.equal(share.repeatInstruments,0);
   console.log('E2E: unidad ZIP importada a otro grupo, expediente y solución conservados, instrumento válido y reimportación sin duplicados.');
+  // Supervision: a synthetic teacher PIN and real browser downloads.
+  const testPin='638247',salt='00112233445566778899aabbccddeeff';
+  const verifier={algorithm:'PBKDF2-SHA256',iterations:120000,salt,hash:require('node:crypto').pbkdf2Sync(testPin,Buffer.from(salt,'hex'),120000,32,'sha256').toString('hex')};
+  const guarded=await page.evaluate(verifier=>{
+   const q={...newItem('numeric'),title:'Control supervisado',moduleCode:'TESTGUARD',moduleName:'Módulo ficticio',ra:'RA1',ce:'CEa',prompt:'Introduce 25.',feedback:'Resultado esperado',data:{correct:25,tolerance:.01}};
+   const st={...newStage('exam'),pool:[q.id],count:1};
+   const p={...clone(BASE.project),title:'Auditoría supervisada',moduleCode:q.moduleCode,moduleName:q.moduleName,kind:'exam',coverageVersion:0,supervised:true,backupEvery:1,stages:[st]};
+   const pack=build(p,[q],[]);return {html:runtimeHTML(pack,'offline',verifier),id:q.id}
+  },verifier);
+  const supervised=await browser.newPage({acceptDownloads:true});
+  supervised.on('pageerror',e=>errors.push('Supervisión: '+e.message));
+  supervised.on('dialog',d=>d.accept());
+  try{
+   await supervised.route('http://127.0.0.1:8765/aed-supervised.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:guarded.html}));
+   await supervised.goto('http://127.0.0.1:8765/aed-supervised.html');
+   await supervised.locator('#student').fill('Alumno supervisado ficticio');
+   await supervised.locator('#studentId').fill('GUARD-001');
+   await supervised.locator('#group').fill('Grupo de auditoría');
+   await supervised.getByRole('button',{name:'Comenzar',exact:true}).click();
+   const block=supervised.locator('#superviseBlock');
+   await block.waitFor({state:'visible'});
+   assert.match(await block.innerText(),/Copia inicial obligatoria/);
+   assert.equal(await block.getByRole('button',{name:'Continuar actividad'}).isDisabled(),true);
+   async function backup(){
+    const event=supervised.waitForEvent('download');
+    await block.getByRole('button',{name:'Descargar copia obligatoria'}).click();
+    const d=await event;
+    const state=JSON.parse(require('node:fs').readFileSync(await d.path(),'utf8'));
+    await block.locator('#guardConfirm').check();return state
+   }
+   await backup();
+   await block.getByRole('button',{name:'Activar pantalla completa'}).click();
+   await supervised.waitForFunction(()=>!!document.fullscreenElement);
+   await block.getByRole('button',{name:'Continuar actividad'}).click();
+   await block.waitFor({state:'hidden'});
+   await supervised.evaluate(()=>document.exitFullscreen());
+   await block.locator('#guardPin').waitFor({state:'visible'});
+   assert.equal(await supervised.evaluate(()=>S.supervision.needsPin),true);
+   await backup();
+   await block.getByRole('button',{name:'Activar pantalla completa'}).click();
+   await supervised.waitForFunction(()=>!!document.fullscreenElement);
+   await block.locator('#guardPin').fill('000000');
+   await block.getByRole('button',{name:'Continuar actividad'}).click();
+   await supervised.waitForFunction(()=>S.supervision.events.some(e=>e.kind==='pin-rechazado'));
+   assert.equal(await supervised.evaluate(()=>S.supervision.needsPin),true);
+   await block.locator('#guardPin').fill(testPin);
+   await block.getByRole('button',{name:'Continuar actividad'}).click();
+   await block.waitFor({state:'hidden'});
+   assert.equal(await supervised.evaluate(()=>S.supervision.needsPin),false);
+   await supervised.locator('#question [data-answer]').fill('25');
+   await supervised.locator('#question [data-answer]').press('Tab');
+   if(await block.isVisible()){await backup();await block.getByRole('button',{name:'Continuar actividad'}).click();await block.waitFor({state:'hidden'})}
+   await supervised.getByRole('button',{name:'Entregar prueba',exact:true}).click();
+   await block.waitFor({state:'visible'});
+   assert.match(await block.innerText(),/Copia final obligatoria/);
+   assert.equal(await block.getByRole('button',{name:'Acceder al informe'}).isDisabled(),true);
+   const final=await backup();assert.equal(final.completed,true);
+   await block.getByRole('button',{name:'Acceder al informe'}).click();
+   await block.waitFor({state:'hidden'});
+   const event=supervised.waitForEvent('download');await supervised.evaluate(()=>reportJSON());
+   const report=JSON.parse(require('node:fs').readFileSync(await (await event).path(),'utf8'));
+   assert.equal(report.summary.grade,10);assert.equal(report.supervision.final,true);
+   assert.ok(report.supervision.events.some(e=>e.kind==='desbloqueo-docente'));
+   console.log('E2E: copias inicial y final, pantalla completa, PIN incorrecto rechazado, autorización docente y entrega supervisada.');
+  }finally{await supervised.screenshot({path:'browser-audit-supervised.png',fullPage:true}).catch(()=>{});await supervised.close()}
   assert.deepEqual(errors,[]);
   console.log('Pruebas de navegador superadas.');
  }finally{await page.screenshot({path:'browser-audit.png',fullPage:true}).catch(()=>{});await browser.close()}
