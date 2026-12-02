@@ -1,6 +1,20 @@
-# AulaFP360 Studio · 0.4.0-rc.1 (candidata en validación)
+# AulaFP360 Studio · 0.4.0-rc.4 (candidata en validación)
 
 Motor didáctico común de Administración y Gestión: elaboración, selección, distribución y evaluación de recursos digitales. Proyecto autónomo, sin dependencia de CoordinaFP ni servidor. La IA es opcional: prompts en HTML y conexión API mediante el puente de escritorio. La integración con CoordinaFP se reserva para una fase posterior.
+
+## Novedades 0.4.0-rc.4
+
+- Motor AED: ponderación de campos, fórmulas declarativas, maquetación documental interactiva y ejercicios con corrección mixta automática y rúbrica.
+- Expedientes comerciales con documentos relacionados, liquidación IGIC y ciclo contable; previsualización independiente y protección frente a referencias rotas.
+- Asistente de generación: controles de cantidades, fases y cobertura curricular, revisión de soluciones automáticas y rechazo de enunciados duplicados.
+- Intercambio ZIP: reasignación de expedientes a la programación de destino, conservación de soluciones y documentos, comprobación de integridad y reimportación sin duplicados en el caso probado.
+- Supervisión: copias inicial y final, pantalla completa, registro de interrupciones y recuperación mediante PIN sin diálogo modal de error.
+- SCORM 1.2: pruebas con API LMS simulada de recuperación del progreso, envío de nota automática y entrega con rúbrica pendiente sin comunicar una nota definitiva.
+- Windows x64: compilación Electron, persistencia, protección de credenciales mediante safeStorage, instalación NSIS y arranque del portable. Las compilaciones previas de esta rama (identificadas todavía como RC3) superaron las auditorías indicadas abajo.
+- Migración: prueba con compilación auténtica de RC3, conservación del banco, documentos, programación, instrumentos y evidencias; recálculo de la calificación original.
+- Evidencias previas: [136 pruebas y migración RC3](https://github.com/atreyu1968/studioFP360/actions/runs/46988242280), [distribución Windows](https://github.com/atreyu1968/studioFP360/actions/runs/46987959909).
+
+**Estado:** candidata, no versión estable. La numeración RC4 requiere su propia compilación y auditoría. Pendientes: verificación de actualización sobre una instalación anterior de Windows, prueba de CAMPUS real, prueba de proveedores IA reales y comprobaciones de aceptación por docentes. Los ejecutables experimentales no disponen de firma de código de producción verificada. Realizar una copia de seguridad antes de actualizar y utilizar datos ficticios en las pruebas. El modo supervisado offline es disuasorio: no impide completamente el acceso a la IA ni a las soluciones.
 
 ## Novedades 0.4.0-rc.1
 
