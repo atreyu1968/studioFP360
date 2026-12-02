@@ -95,3 +95,14 @@ async function aedReadZip(file){
 async function aedImportZip(){const input=$('aedFile'),f=input.files[0];if(!f)return;try{const t=await aedReadZip(f);AED={brief:'',prompt:aedGuide(),raw:JSON.stringify(t,null,2),error:'',candidate:t,busy:false};aedDesigner()}catch(e){notify(e.message)}finally{input.value=''}}
 document.body.insertAdjacentHTML('beforeend','<input id="aedFile" type="file" accept=".zip,application/zip" hidden>');
 $('aedFile').onchange=aedImportZip;
+
+function aedTemplateFor(id){const t=(DB.typeTemplates||[]).find(x=>x.id===id&&x.type==='aed');return t?typeTemplateNormalize(t):null}
+function aedTemplateOptionsHTML(selected=''){
+ return '<option value="">Composición AED libre</option>'+(DB.typeTemplates||[]).filter(t=>t.type==='aed').map(t=>'<option value="'+esc(t.id)+'" '+(selected===t.id?'selected':'')+'>'+esc(t.name)+' · v'+esc(t.version)+'</option>').join('')
+}
+function wizModuleSetAEDDesign(index,id){
+ const u=WIZ?.proposal?.units?.[index];if(!u)return;
+ if(id&&!aedTemplateFor(id)){notify('El diseño AED seleccionado ya no está disponible.');return}
+ if(id&&!u.rows.some(r=>r.type==='aed')){notify('Esta unidad no tiene filas AED.');return}
+ u.aedTemplateId=id||''
+}
