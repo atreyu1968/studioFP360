@@ -10,15 +10,17 @@
 7. En el asistente de programación modular, la pantalla de revisión permite seleccionar un diseño AED para cada unidad que contenga filas de tipo AED. Se aplica a todas las filas AED de esa unidad. Si no se selecciona ninguno, la composición queda libre. Studio incorpora la referencia al borrador y rechaza actividades generadas que cambien su estructura.
 
 ## Intercambio
-JSON individual: plantilla de tipo aed conforme al estándar de plantillas 1.0.
+JSON individual: plantilla de tipo aed conforme al estándar de plantillas 1.0, con versión de definición AED 1.0 o 1.1.
 ZIP: aed-definition.json (única fuente de datos autorizada), manifest.json, tests.json, guia.txt, prompt.txt y DERECHOS.txt.
 Importar AED ZIP aplica límites de 1 MB comprimido, 4 MB de contenido declarado y 12 entradas; verifica el CRC de la definición, la valida y vuelve a calcular sus casos de prueba. No ejecuta archivos adicionales ni confía en tests.json.
 No se sobrescriben identificadores. Utiliza un identificador de plantilla distinto para publicar una revisión. Las actividades conservan su propia copia.
 
 ## Estructura de data
 - definition: id (letras minúsculas, dígitos, guiones, máximo 64), version (1.0 o 1.0.0), name.
-- fields: 1–100 campos con label único. number: correct y tolerance; text: accepted; select: options y accepted.
-- blocks: 1–30 bloques ordenados. text: title y text; table: title, columns y rows de textos; form/grid: title e indices de campos (base cero). Cada campo aparece una sola vez. No se admiten otras claves.
+- fields: 1–100 campos con label único. number: correct y tolerance; text: accepted; select: options y accepted; order: items con id/text y correct con todos los ID en la secuencia esperada.
+- blocks: 1–30 bloques ordenados. text: title y text; table: title, columns y rows de textos; form/grid: title e indices de fields desde 0; formula: title, label, unit opcional, decimals 0–4 y expression AST segura. Cada campo aparece una sola vez en form o grid. No se admiten otras claves.
+- AST de fórmula: hojas {value:n} o {field:i}; operaciones add/sub/mul/div con left y right; min/max con args; round con value y decimals. Profundidad máxima 8 y 64 nodos. Las referencias solo pueden apuntar a campos number. No se admite código, eval ni funciones arbitrarias.
+- Los campos order se reorganizan por arrastre o mediante flechas accesibles. La fórmula se actualiza al cambiar los valores introducidos y sirve de calculadora de comprobación, no de respuesta puntuable.
 - partial: fuera de data, en la actividad. true asigna igual peso a cada campo; false exige todos correctos.
 - La corrección se realiza con el mismo motor en el HTML y en Studio; los informes se recalifican con la configuración del instrumento original.
 
