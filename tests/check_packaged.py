@@ -1,4 +1,4 @@
-"""Smoke test of the actual RC2 distributions, using only a temporary profile.
+"""Smoke test of the actual candidate distributions, using only a temporary profile.
 Run on a disposable CI runner, not on an existing teacher workstation.
 """
 import argparse, hashlib, json, os, shutil, socket, subprocess, sys, tempfile, time
@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 parser=argparse.ArgumentParser()
 parser.add_argument('artifact',type=Path)
 parser.add_argument('kind',choices=['portable','setup','appimage','deb','dmg-x64','dmg-arm64'])
+parser.add_argument('--version',required=True)
 args=parser.parse_args()
 artifact=args.artifact.resolve()
 # download-artifact preserves the dist/ directory when paths share a root.
@@ -23,6 +24,8 @@ patterns={'portable':'*-portable.exe','setup':'*-setup.exe','appimage':'*.AppIma
 matches=list(manifest.parent.glob(patterns[args.kind]))
 assert len(matches)==1,matches
 source=matches[0]
+assert args.version in source.name, f'Versión inesperada: {source.name}; se esperaba {args.version}'
+print(f'Paquete sometido a prueba: {source.name}',flush=True)
 with tempfile.TemporaryDirectory(prefix='studio-packaged-',ignore_cleanup_errors=True) as tmp:
     root=Path(tmp)
     profile=root/'profile'
@@ -124,7 +127,7 @@ with tempfile.TemporaryDirectory(prefix='studio-packaged-',ignore_cleanup_errors
             mode='portable' if args.kind=='portable' else 'local'
             assert page.evaluate('window.studioDesktop.workspaceMode()')==mode
             assert page.evaluate('typeof require')=='undefined'
-            page.evaluate("loadDemo();DB.project.title='Binario RC2 prueba 1';persist()")
+            page.evaluate("loadDemo();DB.project.title='Binario candidato prueba 1';persist()")
             data=root/'AulaFP360-datos' if mode=='portable' else profile
             file=data/'workspace.json'
             def saved(title):
@@ -136,13 +139,13 @@ with tempfile.TemporaryDirectory(prefix='studio-packaged-',ignore_cleanup_errors
                         pass
                     time.sleep(.15)
                 raise AssertionError('No se guardó '+title)
-            saved('Binario RC2 prueba 1')
-            page.evaluate("DB.project.title='Binario RC2 prueba 2';persist()")
-            saved('Binario RC2 prueba 2')
-            assert json.loads((data/'workspace.json.bak').read_text(encoding='utf-8'))['project']['title']=='Binario RC2 prueba 1'
+            saved('Binario candidato prueba 1')
+            page.evaluate("DB.project.title='Binario candidato prueba 2';persist()")
+            saved('Binario candidato prueba 2')
+            assert json.loads((data/'workspace.json.bak').read_text(encoding='utf-8'))['project']['title']=='Binario candidato prueba 1'
             page.reload()
             page.wait_for_function("typeof desktopReady!=='undefined' && desktopReady===true",timeout=30000)
-            assert page.evaluate('DB.project.title')=='Binario RC2 prueba 2'
+            assert page.evaluate('DB.project.title')=='Binario candidato prueba 2'
             if mode=='portable':
                 assert not (profile/'workspace.json').exists()
             # CDP screenshot of the actual packaged application.
