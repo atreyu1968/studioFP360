@@ -432,6 +432,7 @@ function wizApply(){try{
  if(genBusy||wizBusy)throw Error('Generación en curso.');
  if(!$('wizConfirm')?.checked)throw Error('Confirma la revisión curricular.');
  const w=WIZ,x=wizContext(),a=wizValidateProposal(generationDecodeJSON(w.raw),w,x);
+ if(DB.generalDraft?.wizard?.moduleBatch||(DB.generalQueue||[]).length)throw Error('Hay una programación modular pendiente. Completa la cola de unidades antes de iniciar otra generación.');
  if(DB.generalDraft&&!confirm('¿Sustituir el borrador curricular activo? Guarda antes su copia si la necesitas.'))return;
  const p=x.p?clone(x.p):{id:uid('plan'),revision:1,group:w.group.trim(),year:w.year,title:'Programación docente',moduleCode:x.m.moduleCode,moduleName:x.m.moduleName,curriculum:x.c,units:[],ceWeights:{},instrumentWeights:{portfolio:60,exam:40},pass:5,coverage:0,requireAllRA:true,allowFailedCE:false};
  const u=x.u?clone(x.u):{id:uid('ud'),title:a.title,period:a.period,hours:a.hours,criteria:clone(a.criteria)};
