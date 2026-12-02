@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 parser=argparse.ArgumentParser()
 parser.add_argument('artifact',type=Path)
-parser.add_argument('kind',choices=['portable','setup','appimage','deb'])
+parser.add_argument('kind',choices=['portable','setup','appimage','deb','dmg-x64','dmg-arm64'])
 args=parser.parse_args()
 artifact=args.artifact.resolve()
 # download-artifact preserves the dist/ directory when paths share a root.
@@ -19,7 +19,7 @@ for line in manifest.read_text(encoding='utf-8').splitlines():
     f=manifest.parent/name
     with f.open('rb') as stream:
         assert hashlib.file_digest(stream,'sha256').hexdigest()==digest,name
-patterns={'portable':'*-portable.exe','setup':'*-setup.exe','appimage':'*.AppImage','deb':'*.deb'}
+patterns={'portable':'*-portable.exe','setup':'*-setup.exe','appimage':'*.AppImage','deb':'*.deb','dmg-x64':'*-macos-x64.dmg','dmg-arm64':'*-macos-arm64.dmg'}
 matches=list(manifest.parent.glob(patterns[args.kind]))
 assert len(matches)==1,matches
 source=matches[0]
@@ -42,6 +42,23 @@ with tempfile.TemporaryDirectory(prefix='studio-packaged-') as tmp:
         image.chmod(0o755)
         subprocess.run([str(image),'--appimage-extract'],cwd=root,check=True,timeout=180,stdout=subprocess.DEVNULL)
         exe=root/'squashfs-root'/'AppRun'
+    elif args.kind.startswith('dmg-'):
+        mount=root/'mount'
+        mount.mkdir()
+        subprocess.run(['hdiutil','attach',str(source),'-readonly','-nobrowse','-mountpoint',str(mount)],check=True,timeout=120)
+        try:
+            apps=list(mount.glob('*.app'))
+            assert len(apps)==1,apps
+            dest=root/apps[0].name
+            subprocess.run(['ditto',str(apps[0]),str(dest)],check=True,timeout=120)
+        finally:
+            subprocess.run(['hdiutil','detach',str(mount)],check=True,timeout=60)
+        import plistlib
+        with (dest/'Contents'/'Info.plist').open('rb') as stream:
+            name=plistlib.load(stream)['CFBundleExecutable']
+        exe=dest/'Contents'/'MacOS'/name
+        arch=subprocess.check_output(['lipo','-archs',str(exe)],text=True).split()
+        assert ('x86_64' if args.kind=='dmg-x64' else 'arm64') in arch,arch
     else:
         install=root/'deb'
         subprocess.run(['dpkg-deb','-x',str(source),str(install)],check=True,timeout=180)
