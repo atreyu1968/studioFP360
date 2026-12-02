@@ -27,9 +27,11 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     first=page.evaluate("wizModuleSpecs()[0].criteria[0]")
     page.evaluate("(k)=>wizModuleToggle(1,k,true)",first)
     assert page.evaluate("(k)=>wizModuleSpecs()[1].criteria.includes(k)",first)
+    first_field=page.evaluate("wizModuleContext().criteria.find(c=>c.types.includes('fields')).key")
+    page.evaluate("""(k)=>{const all=wizModuleAllCriteria();WIZ.unitMode='custom';WIZ.unitCount=2;WIZ.moduleAssignments=[[k],all.filter(x=>x!==k)];wizModuleForm()}""",first_field)
     page.evaluate("wizModulePrepare()")
     assert page.locator('#wizPrompt').count()==1
-    assert 'exactamente 3 unidades' in page.locator('#wizPrompt').input_value()
+    assert 'exactamente 2 unidades' in page.locator('#wizPrompt').input_value()
     proposal=page.evaluate("""()=>{
       const x=wizModuleContext();
       return {units:x.specs.map((sp,i)=>{
@@ -49,14 +51,28 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     assert 'no respeta los criterios asignados' in rejected,rejected
     page.evaluate("(x)=>{WIZ.raw=JSON.stringify(x);wizParse()}",proposal)
     assert page.locator('#modalTitle').inner_text()=='Asistente IA · Revisar programación modular'
-    assert '6 instrumentos previstos' in page.locator('#modalBody').inner_text()
+    assert '4 instrumentos previstos' in page.locator('#modalBody').inner_text()
     page.locator('#wizConfirm').check()
     page.get_by_role('button',name='Crear programación y cola de generación',exact=True).click()
-    assert page.evaluate("DB.plans.length===1 && DB.plans[0].units.length===3")
-    assert page.evaluate("DB.generalDraft.batchTotal===3 && DB.generalDraft.batchIndex===1 && DB.generalQueue.length===2")
-    assert page.evaluate("DB.generalDraft.unitId===DB.plans[0].units[0].id && DB.generalQueue[1].unitId===DB.plans[0].units[2].id")
+    assert page.evaluate("DB.plans.length===1 && DB.plans[0].units.length===2")
+    assert page.evaluate("DB.generalDraft.batchTotal===2 && DB.generalDraft.batchIndex===1 && DB.generalQueue.length===1")
+    assert page.evaluate("DB.generalDraft.unitId===DB.plans[0].units[0].id && DB.generalQueue[0].unitId===DB.plans[0].units[1].id")
     assert page.evaluate("DB.generalDraft.rows.every(r=>DB.plans[0].units[0].criteria.includes(r.key))")
-    assert 'Unidad 1/3' in page.locator('#modalBody').inner_text()
+    assert 'Unidad 1/2' in page.locator('#modalBody').inner_text()
+    # La primera unidad usa un único CE con interacción de campos, lo que permite simular la generación y probar el avance automático de la cola.
+    page.evaluate("""()=>{
+      let d=genDraft(),i=0;
+      for(const r of d.rows){
+        const q={title:'Actividad modular '+(++i),prompt:'Introduce el resultado de '+i+' + 1.',hints:r.phase==='exam'?[]:['Suma una unidad'],feedback:'Resultado '+(i+1),data:{fields:[{label:'Resultado',kind:'number',correct:i+1,tolerance:0}]},documents:[],editorial:{justification:'Practicar el criterio',objectives:'Aplicar el criterio',methodology:'Resolución individual',bibliography:'Supuesto ficticio',instructions:'Introduce el resultado',thirdParty:[]}};
+        const out=genReceive(d,r.id,JSON.stringify({items:[q]}),1);
+        if(out.accepted!==1||out.errors.length)throw Error(out.errors.join('; '));
+        r.items[0].approved=true;
+      }
+      persist();
+    }""")
+    page.evaluate("genCommit()")
+    page.wait_for_function("DB.generalSets.length===1 && DB.generalDraft.batchIndex===2 && DB.generalQueue.length===0")
+    assert page.evaluate("DB.generalSets[0].batchIndex===1 && DB.generalDraft.unitId===DB.plans[0].units[1].id")
     assert not errors,errors
     print('Programación modular: una unidad por RA, distribución personalizada, criterios repetidos entre unidades, validación de cobertura y cola independiente por unidad: OK')
     browser.close()
