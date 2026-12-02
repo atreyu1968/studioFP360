@@ -25,3 +25,33 @@ test('preparación de carpeta de datos y rechazo de destino no disponible',async
  await assert.rejects(B.prepareWorkspace({directory:location.file,file:path.join(location.file,'workspace.json')}));
  }finally{await rm(d,{recursive:true,force:true})}
 });
+
+test('control de origen: alias de la ruta física ASAR no autorizan otros miembros',()=>{
+ const expected='C:\\Users\\Runner Admin\\AppData\\Studio\\resources\\app.asar';
+ const short='C:\\Users\\RUNNER~1\\AppData\\Studio\\resources\\app.asar';
+ const resolve=p=>{if([expected,short].includes(p))return expected;throw Error('No existe')};
+ const guard=B.localEntryGuard(expected+'\\index.html','win32',resolve);
+ assert.equal(guard('file:///C:/Users/Runner%20Admin/AppData/Studio/resources/app.asar/index.html'),true);
+ assert.equal(guard('file:///C:/Users/RUNNER~1/AppData/Studio/resources/app.asar/index.html'),true);
+ for(const url of [
+  'file:///C:/Users/RUNNER~1/AppData/Studio/resources/app.asar/desktop/main.cjs',
+  'file:///C:/Users/RUNNER~1/AppData/Studio/resources/app.asar/index.html?x=1',
+  'file:///C:/Users/RUNNER~1/AppData/Studio/resources/app.asar/index.html#x',
+  'file:///C:/other/app.asar/index.html',
+  'file://server/share/index.html',
+  'https://example.invalid/index.html',
+  'data:text/html,test'
+ ])assert.equal(guard(url),false,url);
+});
+test('control de origen: ruta local real, espacios y archivo diferente',async()=>{
+ const d=await mkdtemp(path.join(tmpdir(),'studio guard '));
+ try{
+ const {writeFile}=require('node:fs/promises'),{pathToFileURL}=require('node:url');
+ const index=path.join(d,'index.html'),other=path.join(d,'other.html');
+ await writeFile(index,'studio');await writeFile(other,'otro');
+ const guard=B.localEntryGuard(index);
+ assert.equal(guard(pathToFileURL(index).href),true);
+ assert.equal(guard(pathToFileURL(other).href),false);
+ assert.equal(guard(pathToFileURL(index).href+'?x=1'),false);
+ }finally{await rm(d,{recursive:true,force:true})}
+});
