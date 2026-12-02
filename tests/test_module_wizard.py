@@ -37,7 +37,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
       return {units:x.specs.map((sp,i)=>{
         const rows=[];
         for(const key of sp.criteria){
-          const type=x.criteria.find(c=>c.key===key).types[0];
+          const available=x.criteria.find(c=>c.key===key).types;const type=key===x.specs[0].criteria[0]&&available.includes('fields')?'fields':available[0];
           for(const phase of ['training','assessment','exam'])rows.push({key,phase,type,difficulty:'media',count:1,context:'Supuesto ficticio de prueba'});
         }
         const n=sp.criteria.length;
