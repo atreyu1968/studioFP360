@@ -99,8 +99,8 @@ function genPrompt(d,r,p,u,n,change=null){
  const [ra,ce]=r.key.split(' · '),c=catalogueCriterion(p.curriculum.catalogId,ra,ce);
  const previous=[...DB.items,...d.rows.flatMap(x=>x.items.map(y=>y.q))].filter(q=>q.moduleCode===p.moduleCode&&q.ra===ra&&q.ce===ce&&q.id!==change?.id).slice(-12).map(q=>q.prompt.slice(0,200));
  let prompt=generationPromptBase(r.type,n,r.phase==='exam',{criterion:catalogueText(c),context:r.context,phase:GEN_PHASES[r.phase],difficulty:r.difficulty,allowedDocuments:r.documents.map(id=>({id,name:DB.documents.find(x=>x.id===id)?.name})),avoid:previous,professionalDocument:proDocDraftPrompt(r),revision:change});
- if(r.proKind)prompt+='\\nIncluye además professionalDocument según el modelo documental indicado en contexto.';
- if(r.type==='aed'&&r.aedTemplateId){const t=aedTemplateFor(r.aedTemplateId);if(!t)throw Error('Diseño AED de referencia no disponible.');prompt+='\\nDISEÑO AED FIJO: '+JSON.stringify(t.data)+'\\nConserva exactamente la identidad, los campos, sus tipos, las etiquetas, los identificadores de orden, los bloques, los títulos, las columnas y los índices. Cambia únicamente los datos del supuesto, opciones y soluciones. No añadas código ni componentes.';}
+ if(r.proKind)prompt+='\nIncluye además professionalDocument según el modelo documental indicado en contexto.';
+ if(r.type==='aed'&&r.aedTemplateId){const t=aedTemplateFor(r.aedTemplateId);if(!t)throw Error('Diseño AED de referencia no disponible.');prompt+='\nDISEÑO AED FIJO: '+JSON.stringify(t.data)+'\nConserva exactamente la identidad, los campos, sus tipos, las etiquetas, los identificadores de orden, los bloques, los títulos, las columnas y los índices. Cambia únicamente los datos del supuesto, opciones y soluciones. No añadas código ni componentes.';}
  return prompt;
 }
 function genDecode(raw){
