@@ -1,4 +1,4 @@
-# AED v1 · Diseños declarativos de AulaFP360 Studio
+# AED v1.1 · Diseños declarativos de AulaFP360 Studio
 
 ## Procedimiento docente
 1. Plantillas y ejemplos → Diseñar tipo de ejercicio con IA (también en el centro IA).
@@ -6,7 +6,8 @@
 3. Preparar prompt AED. En HTML copia a una IA externa y pega el JSON; en escritorio usa el proveedor configurado.
 4. Validar definición, revisar el ejemplo y comprobar la solución. El esquema valida estructura y coherencia de las respuestas declaradas, no la verdad matemática o normativa del supuesto.
 5. Incorporar al catálogo. Desde el banco, elige módulo, RA y CE y el tipo Ejercicio compuesto AED; aplica el diseño importado.
-6. Para crear variantes, entra en Centro de creación con IA, elige el criterio, tipo AED y Diseño AED de referencia. Se conservan el identificador, la versión, los títulos de bloques, las columnas, los índices y la clase y etiqueta de cada campo. Cambian los datos, el enunciado y las soluciones. La IA no puede alterar la estructura fijada.
+6. Para crear variantes, entra en Centro de creación con IA, elige el criterio, tipo AED y Diseño AED de referencia. Se conservan el identificador, la versión, los títulos de bloques, las columnas, los índices, la clase y etiqueta de cada campo, los ID de secuencias y la forma de las fórmulas. Cambian los datos, el enunciado y las soluciones. La IA no puede alterar la estructura fijada.
+7. En el asistente de programación modular, la pantalla de revisión permite seleccionar un diseño AED para cada unidad que contenga filas de tipo AED. Se aplica a todas las filas AED de esa unidad. Si no se selecciona ninguno, la composición queda libre. Studio incorpora la referencia al borrador y rechaza actividades generadas que cambien su estructura.
 
 ## Intercambio
 JSON individual: plantilla de tipo aed conforme al estándar de plantillas 1.0.
@@ -23,5 +24,5 @@ No se sobrescriben identificadores. Utiliza un identificador de plantilla distin
 
 Ejemplo integrado: conciliación bancaria visual, con tabla de consulta, formulario de ajustes y rejilla de comprobación. El saldo inicial es 1.000 €, se suma un ingreso de 100 € y se resta una comisión de 15 €, obteniendo 1.085 €.
 
-## Alcance de v1
-Es un motor de composición, no un sistema de plugins. No admite ejecución de código, fórmulas dinámicas, arrastrar y soltar, estados de simulación, rúbricas mixtas o pesos específicos por campo. Los tipos AED se pueden generar genéricamente en los asistentes curriculares; la selección de una definición concreta queda disponible en el generador individual. La asignación de diseños concretos por criterio en el asistente modular está pendiente. Las pruebas automáticas verifican estructura y comportamiento del motor, no certifican las respuestas pedagógicas ni el uso de APIs externas.
+## Alcance de v1.1
+Es un motor de composición, no un sistema de plugins. Incluye fórmulas aritméticas declarativas y secuencias ordenables, pero todavía no admite estados de simulación empresarial, documentos visuales cumplimentables, rúbricas mixtas ni pesos específicos por campo. La fórmula sirve de calculadora de comprobación, no se puntúa como respuesta. Las pruebas automáticas verifican estructura y comportamiento del motor, no certifican las respuestas pedagógicas, los cálculos propuestos por la IA ni el uso de APIs externas.
