@@ -32,13 +32,12 @@ function wrap(text, max = 83) { const words = String(text ?? '').split(/\s+/); l
 function makePdf(canvas, title = 'Documento simulado') {
     const objs = [];
     const append = o => { objs.push(o); return objs.length; };
+    const pages=Array.isArray(canvas)?canvas:[canvas];if(!pages.length)throw Error('PDF sin páginas');
     append('<< /Type /Catalog /Pages 2 0 R >>');
-    append('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-    append('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>');
+    append('<< /Type /Pages /Kids ['+pages.map((_,i)=>(5+i*2)+' 0 R').join(' ')+'] /Count '+pages.length+' >>');
     append('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     append('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-    const body = canvas.bytes();
-    append(concat([raw(`<< /Length ${body.length} >>\nstream\n`), body, raw('\nendstream')]));
+    pages.forEach((p,i)=>{append('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(6+i*2)+' 0 R >>');const body=p.bytes();append(concat([raw('<< /Length '+body.length+' >>\nstream\n'),body,raw('\nendstream')]))});
     const head = raw('%PDF-1.4\n%AULAFP360\n');
     let pos = head.length;
     const chunks = [head], offsets = [0];
