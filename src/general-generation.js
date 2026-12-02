@@ -183,14 +183,16 @@ let WIZ=null,wizBusy=false;
 function wizStart(mode='unit'){
  if(genBusy||wizBusy){notify('Hay una generación en curso.');return}
  const plans=DB.plans.filter(p=>planValid(p)&&p.curriculum.catalogId);
- WIZ={mode,planId:plans[0]?.id||'',unitId:'',catalogId:plans[0]?.curriculum.catalogId||'',group:plans[0]?.group||'',year:plans[0]?.year||'2026-2027',author:SETTINGS.teacherName||'',license:'CC BY-SA 4.0',brief:'',counts:{training:'',guided:'',assessment:'',exam:''},proposal:null,prompt:'',raw:'',confirmed:false};
+ WIZ={mode,planId:mode==='module'?'':plans[0]?.id||'',unitId:'',catalogId:mode==='module'?'':plans[0]?.curriculum.catalogId||'',group:mode==='module'?'':plans[0]?.group||'',year:plans[0]?.year||'2026-2027',author:SETTINGS.teacherName||'',license:'CC BY-SA 4.0',brief:'',counts:{training:'',guided:'',assessment:'',exam:''},proposal:null,prompt:'',raw:'',confirmed:false,unitMode:'ra',unitCount:0,moduleAssignments:[]};
+ if(mode==='module')wizModuleResetAssignments();
  wizForm();
 }
 function wizPlan(){return planFor(WIZ?.planId)}
 function wizModule(){return catalogueById(wizPlan()?.curriculum.catalogId||WIZ?.catalogId)}
 function wizSelectPlan(id){WIZ.planId=id;WIZ.unitId='';const p=wizPlan();if(p){WIZ.catalogId=p.curriculum.catalogId;WIZ.group=p.group;WIZ.year=p.year}WIZ.confirmed=false;WIZ.proposal=null;wizForm()}
 function wizForm(){
- const w=WIZ,p=wizPlan(),m=wizModule(),plans=DB.plans.filter(p=>planValid(p)&&p.curriculum.catalogId);
+ const w=WIZ;if(w.mode==='module')return wizModuleForm();
+ const p=wizPlan(),m=wizModule(),plans=DB.plans.filter(p=>planValid(p)&&p.curriculum.catalogId);
  const bind=(key)=>'oninput="WIZ.'+key+'=this.value"';
  modal(w.mode==='exam'?'Asistente IA · Prueba objetiva':'Asistente IA · Unidad didáctica completa',
  (w.error?'<div class="notice bad"><b>No se ha podido preparar el prompt.</b><p>'+esc(w.error)+'</p>Corrige el campo indicado y vuelve a intentarlo.</div>':'')+
@@ -389,12 +391,13 @@ function wizValidateProposal(raw,w,x){
  if(!num(minutes)||minutes<0||minutes>600||!num(penalty)||penalty<0||penalty>1)throw Error('Duración o penalización inválida.');
  return {title,period,hours,criteria,rows,counts,selection,minutes,penalty,instructions:typeof raw.instructions==='string'?raw.instructions.slice(0,5000):''};
 }
-function wizParse(){try{const w=WIZ;w.proposal=wizValidateProposal(generationDecodeJSON(w.raw),w,wizContext());w.error='';wizPreview()}catch(e){WIZ.error=e.message;wizResponse();notify(e.message)}}
+function wizParse(){try{const w=WIZ;w.proposal=w.mode==='module'?wizValidateModuleProposal(generationDecodeJSON(w.raw),w,wizModuleContext()):wizValidateProposal(generationDecodeJSON(w.raw),w,wizContext());w.error='';wizPreview()}catch(e){WIZ.error=e.message;wizResponse();notify(e.message)}}
 function wizPreview(){
- const w=WIZ,a=w.proposal;if(!a)return wizResponse();
+ const w=WIZ,a=w.proposal;if(!a)return wizResponse();if(w.mode==='module')return wizModulePreview();
  modal('Asistente IA · Revisar planificación','<p><b>Paso 3 de 3 · Comprueba la propuesta antes de incorporar datos.</b></p><h3>'+esc(a.title)+'</h3><p>'+esc(a.hours+' horas · periodo '+a.period+' · '+a.criteria.length+' criterios')+'</p><div class="grid">'+Object.entries(a.counts).map(([k,v])=>'<div class="step"><b>'+esc(GEN_PHASES[k])+'</b><p>'+v+' en banco · '+a.selection[k]+' a resolver</p></div>').join('')+'</div><p>Examen: '+a.minutes+' minutos · penalización '+a.penalty+' · un intento.</p><div class="tablewrap"><table><thead><tr><th>CE</th><th>Modalidad</th><th>Tipo</th><th>Dificultad</th><th>Cantidad</th></tr></thead><tbody>'+a.rows.map(r=>'<tr><td>'+esc(r.key)+'</td><td>'+esc(GEN_PHASES[r.phase])+'</td><td>'+esc(TYPES[r.type])+'</td><td>'+esc(r.difficulty)+'</td><td>'+r.count+'</td></tr>').join('')+'</tbody></table></div><label class="pick"><input id="wizConfirm" type="checkbox"> He comprobado currículo, criterios, cantidades y condiciones de evaluación.</label><div class="row"><button class="primary" onclick="wizApply()">Crear unidad y plan de generación</button><button onclick="wizForm()">Modificar instrucciones</button><button onclick="wizResponse()">Editar respuesta JSON</button></div><p class="muted">Las actividades se generarán por lotes y deberán revisarse. No se exportan instrumentos automáticamente.</p>');
 }
 function wizApply(){try{
+ if(WIZ.mode==='module')return wizModuleApply();
  if(genBusy||wizBusy)throw Error('Generación en curso.');
  if(!$('wizConfirm')?.checked)throw Error('Confirma la revisión curricular.');
  const w=WIZ,x=wizContext(),a=wizValidateProposal(generationDecodeJSON(w.raw),w,x);
