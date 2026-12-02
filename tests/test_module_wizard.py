@@ -8,6 +8,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     page=browser.new_page(viewport={'width':1365,'height':768})
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
+    page.on('dialog',lambda d:d.accept())
     f=Path(tmp)/'studio.html';shutil.copyfile(root/'index.html',f);page.goto(f.as_uri())
     page.get_by_role('button',name='Crear módulo completo con IA',exact=False).click()
     page.evaluate("""()=>{
