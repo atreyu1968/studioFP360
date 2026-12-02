@@ -121,3 +121,32 @@ function proDocDraftCheck(r,x){if(r.proKind){if(!x.proDocument)throw Error('Docu
 function proDocDraftModal(id,i){try{if(genBusy)return;const d=genDraft(),r=d.rows.find(x=>x.id===id),x=r.items[i];if(!x.proDocument)throw Error('No hay documento nuevo.');const m=proDocNormalize(x.proDocument,r.proKind,r.proFormat);modal('Revisar documento · '+x.q.title,'<p>'+esc(x.q.prompt)+'</p><p>Comprueba la coherencia con el enunciado y la solución. Si cambias datos, revisa y modifica también la actividad antes de aprobarla.</p>'+proDocForm(m)+'<button onclick="proDocDraftDownload('+js(id)+','+i+')">Descargar vista previa</button><label class="pick"><input id="pro-confirm" type="checkbox"> He revisado los datos; no contiene respuestas ni soluciones que deban permanecer ocultas.</label><button class="primary" onclick="proDocDraftSave('+js(id)+','+i+')">Guardar y confirmar revisión documental</button><button onclick="genReview('+js(id)+')">Volver</button>')}catch(e){notify(e.message)}}
 async function proDocDraftDownload(id,i){try{const r=genDraft().rows.find(x=>x.id===id),m=proDocRead(r.proKind,r.proFormat),doc=await proDocRender(m);dl(doc.name,Uint8Array.from(atob(doc.base64),c=>c.charCodeAt(0)),doc.mime)}catch(e){notify(e.message)}}
 function proDocDraftSave(id,i){try{if(genBusy||!$('pro-confirm').checked)throw Error('Confirma la revisión documental.');const d=clone(genDraft()),r=d.rows.find(x=>x.id===id),x=r.items[i],m=proDocRead(r.proKind,r.proFormat);if(!same(m,x.proDocument)){x.history.push({at:new Date().toISOString(),reason:'Modificación de documento de trabajo',revision:x.revision,previous:clone(x.q),previousDocument:clone(x.proDocument),method:'manual-documento'});x.revision++;x.approved=false}x.proDocument=m;x.proReviewed=true;DB.generalDraft=d;persist();genReview(id,genPage)}catch(e){notify(e.message)}}
+
+// Deterministic commercial dossier, with teacher-only reference totals.
+function proCommercialDossier(raw){
+ const ref=docGenText(raw.reference,'Expediente',24),seller=docGenText(raw.seller,'Proveedor',90),buyer=docGenText(raw.buyer,'Cliente',90);
+ const date=docGenDate(raw.date),delivery=docGenDate(raw.delivery),payment=docGenDate(raw.payment);
+ if(delivery<date||payment<delivery)throw Error('Fechas del expediente incoherentes.');
+ const rate=proDocValue(raw.igic,'percent','IGIC');
+ if(!Array.isArray(raw.items)||!raw.items.length||raw.items.length>60)throw Error('Se requieren de 1 a 60 partidas.');
+ const items=raw.items.map((r,i)=>{
+  const name=docGenText(r.name,'Artículo',140),quantity=proDocValue(r.quantity,'qty','Unidades'),price=proDocValue(r.price,'money','Precio'),discount=proDocValue(r.discount,'percent','Descuento');
+  if(quantity<1||price<=0)throw Error('Cantidad y precio deben ser positivos.');
+  const gross=Math.round(quantity*price*100),net=gross-Math.round(gross*discount/100);
+  if(!Number.isSafeInteger(gross)||gross>10000000000)throw Error('Importe excesivo.');
+  return {code:'ART-'+String(i+1).padStart(3,'0'),name,quantity,price,discount,gross,net}
+ });
+ const base=items.reduce((a,r)=>a+r.net,0),tax=Math.round(base*rate/100),total=base+tax;
+ if(total<=0||total>10000000000)throw Error('Total del expediente fuera de rango.');
+ const make=(kind,suffix,when,fields,rows,issuer=seller,recipient=buyer)=>proDocNormalize({kind,format:'pdf',number:ref+'-'+suffix,date:when,issuer,recipient,fields,rows});
+ const lines=items.map(r=>[r.name,r.quantity,r.price,r.discount]);
+ const documents=[
+  make('quote','PRE',date,{validez:'Según fechas del supuesto',igic:rate},lines),
+  make('order','PED',date,{entrega:delivery,pago:'Transferencia el '+payment},items.map(r=>[r.code,r.name,r.quantity,r.price]),buyer,seller),
+  make('delivery','ALB',delivery,{pedido:ref+'-PED',incidencias:'Sin incidencias'},items.map(r=>[r.code,r.name,r.quantity,r.quantity])),
+  make('invoice','FAC',delivery,{pago:'Transferencia el '+payment,igic:rate},lines),
+  make('transfer','TRA',payment,{fechaValor:payment,importe:total/100,concepto:'Pago '+ref+'-FAC'},buyer,seller),
+  make('bank','EXT',payment,{periodo:payment.slice(0,7),saldo:total/100},[[payment,'Transferencia '+ref+'-FAC',total/100,0]],'Entidad bancaria ficticia',buyer)
+ ];
+ return {version:1,reference:ref,documents,teacherTotals:{gross:items.reduce((a,r)=>a+r.gross,0)/100,base:base/100,tax:tax/100,total:total/100}}
+}
