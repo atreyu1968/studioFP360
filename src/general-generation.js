@@ -281,6 +281,81 @@ function wizModuleContext(){
  if(Object.values(counts).reduce((a,b)=>a+b,0)>GEN_MAX)throw Error('El máximo por unidad es de 500 actividades sumando todas las fases.');
  return {m,c,criteria,specs,counts};
 }
+
+function wizModulePrepare(){try{
+ const w=WIZ,x=wizModuleContext(),first=x.specs[0],firstKey=first.criteria[0],firstType=x.criteria.find(c=>c.key===firstKey).types[0];
+ const unitTemplate={title:'Nombre de unidad',period:'1',hours:20,criteria:first.criteria,rows:[{key:firstKey,phase:'training',type:firstType,difficulty:'media',count:5,context:'Contexto de la actividad'},{key:firstKey,phase:'assessment',type:firstType,difficulty:'media',count:5,context:'Contexto de la actividad'},{key:firstKey,phase:'exam',type:firstType,difficulty:'media',count:5,context:'Contexto de la actividad'}],portfolio:{training:5,guided:0,assessment:5},exam:{count:5,minutes:60,penalty:0.5},instructions:'Instrucciones al alumnado'};
+ w.prompt=[
+ 'Diseña la programación completa de un módulo de Formación Profesional. NO redactes todavía las actividades: prepara exclusivamente el plan de producción en JSON.',
+ 'Devuelve un objeto JSON con una propiedad units que contenga exactamente '+x.specs.length+' unidades, en el mismo orden de la distribución facilitada. Cada unidad debe incluir title, period, hours, criteria, rows, portfolio, exam e instructions.',
+ 'La lista criteria de cada unidad debe coincidir EXACTAMENTE con los criterios asignados por el docente a esa unidad. No añadas, elimines, cambies ni traslades criterios. No inventes currículo. Puedes repetir un criterio en varias unidades solo si el docente lo ha asignado expresamente a ellas.',
+ 'Cada unidad debe tener su propio banco, su portafolio evaluable y su prueba objetiva independiente. Cada CE de la unidad debe aparecer en entrenamiento o práctica guiada, en evaluación del portafolio y en el examen. No evalúes un criterio que no se haya entrenado.',
+ 'Cada fila de rows debe incluir key, phase, type, difficulty, count y context. Fases permitidas: training, guided, assessment y exam. Usa solo tipos autorizados para el CE. Dificultad: baja, media o alta. Cantidades enteras entre 1 y 100 por fila. Divide las cantidades superiores en varias filas. El total de cada unidad no puede superar 500 actividades.',
+ 'portfolio.training, portfolio.guided y portfolio.assessment son las cantidades que resolverá el alumno en cada fase; exam.count es la cantidad de preguntas que resolverá el alumno, no el tamaño del banco. Cada selección debe ser menor o igual que su banco y suficiente para cubrir todos los CE. Exam minutes entre 1 y 600; penalty entre 0 y 1; un intento.',
+ 'Si el docente fija cantidades de banco, respétalas EXACTAMENTE en cada unidad. Si una fase se fija a cero, no generes filas de esa fase. La fase training o guided debe ser distinta de cero; assessment y exam siempre deben ser distintos de cero.',
+ 'Los periodos válidos son 1, 2, 3 o final. Reparte las horas de forma coherente con la duración total del módulo si está indicada. No inventes normativa ni atribuyas licencias o certificaciones.',
+ 'MÓDULO: '+JSON.stringify({name:x.m.moduleName,code:x.m.moduleCode,group:w.group,year:w.year,criteria:x.criteria,unitDistribution:x.specs,exactBankCountsPerUnit:x.counts,brief:w.brief}),
+ 'PLANTILLA ORIENTATIVA: '+JSON.stringify({units:x.specs.map((sp,i)=>({...unitTemplate,title:'UD '+(i+1),criteria:sp.criteria}))}),
+ 'Devuelve exclusivamente JSON válido, sin Markdown, comentarios ni texto fuera del objeto.'
+ ].join('\n');
+ w.proposal=null;w.error='';w.raw='';w.basePrompt=w.prompt;wizResponse();
+ }catch(e){WIZ.error=e.message;wizModuleForm()}}
+function wizValidateModuleProposal(raw,w,x){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||!Array.isArray(raw.units)||raw.units.length!==x.specs.length)throw Error('La propuesta debe contener exactamente '+x.specs.length+' unidades en el orden solicitado.');
+ const allowed=new Map(x.criteria.map(c=>[c.key,c.types])),units=[];
+ for(let i=0;i<raw.units.length;i++){
+  const a=raw.units[i],spec=x.specs[i];
+  if(!a||!Array.isArray(a.criteria)||!same([...a.criteria].sort(),[...spec.criteria].sort()))throw Error('La unidad '+(i+1)+' no respeta los criterios asignados por el docente.');
+  if(new Set(a.criteria).size!==a.criteria.length)throw Error('Hay criterios repetidos en la unidad '+(i+1)+'.');
+  if(!string(a.title)||a.title.length>250||!['1','2','3','final'].includes(a.period)||!num(a.hours)||a.hours<=0||a.hours>1000)throw Error('Título, periodo u horas no válidos en la unidad '+(i+1)+'.');
+  if(!Array.isArray(a.rows)||!a.rows.length||a.rows.length>GEN_MAX)throw Error('Falta matriz de producción en la unidad '+(i+1)+'.');
+  const counts=Object.fromEntries(Object.keys(GEN_PHASES).map(k=>[k,0])),rows=[];
+  for(const row of a.rows){
+   const types=allowed.get(row?.key)||[];
+   if(!row||!a.criteria.includes(row.key)||!types.includes(row.type)||!Object.hasOwn(GEN_PHASES,row.phase)||!['baja','media','alta'].includes(row.difficulty)||!Number.isInteger(row.count)||row.count<1||row.count>GEN_ROW_MAX||typeof row.context!=='string'||row.context.length>6000)throw Error('Fila incompatible con CE, fase o tipo en la unidad '+(i+1)+'.');
+   counts[row.phase]+=row.count;rows.push({key:row.key,type:row.type,phase:row.phase,difficulty:row.difficulty,count:row.count,context:row.context});
+  }
+  if(Object.values(counts).reduce((n,v)=>n+v,0)>GEN_MAX)throw Error('La unidad '+(i+1)+' supera las 500 actividades.');
+  for(const [k,v] of Object.entries(x.counts))if(counts[k]!==v)throw Error('Unidad '+(i+1)+' · '+GEN_PHASES[k]+': se solicitaron '+v+' y se proponen '+counts[k]+'.');
+  if(!counts.assessment||!counts.exam||!counts.training&&!counts.guided)throw Error('Cada unidad necesita entrenamiento o práctica guiada, portafolio evaluable y prueba objetiva.');
+  for(const key of a.criteria){
+   if(!rows.some(r=>r.key===key&&r.phase==='assessment'))throw Error('La unidad '+(i+1)+' no evalúa '+key+' en su portafolio.');
+   if(!rows.some(r=>r.key===key&&r.phase==='exam'))throw Error('La unidad '+(i+1)+' no evalúa '+key+' en su examen.');
+   if(!rows.some(r=>r.key===key&&['training','guided'].includes(r.phase)))throw Error('La unidad '+(i+1)+' evalúa '+key+' sin entrenamiento previo.');
+  }
+  const portfolio=a.portfolio||{},exam=a.exam||{},selection={};
+  for(const k of ['training','guided','assessment','exam']){
+   const n=k==='exam'?exam.count:portfolio[k],v=counts[k]?n:0;
+   if(!Number.isInteger(v)||v<0||v>counts[k]||counts[k]&&v===0)throw Error('Cantidad a resolver no válida en '+GEN_PHASES[k]+' de la unidad '+(i+1)+'.');
+   if((k==='assessment'||k==='exam')&&v<a.criteria.length)throw Error('La selección de '+GEN_PHASES[k]+' no permite cubrir todos los CE de la unidad '+(i+1)+'.');
+   if((k==='training'||k==='guided')&&v>0&&v<a.criteria.length)throw Error('La selección de '+GEN_PHASES[k]+' no permite entrenar todos los CE de la unidad '+(i+1)+'.');
+   selection[k]=v;
+  }
+  if(!num(exam.minutes)||exam.minutes<1||exam.minutes>600||!num(exam.penalty)||exam.penalty<0||exam.penalty>1)throw Error('Duración o penalización inválida en la unidad '+(i+1)+'.');
+  units.push({title:a.title,period:a.period,hours:a.hours,criteria:clone(a.criteria),rows,counts,selection,minutes:exam.minutes,penalty:exam.penalty,instructions:typeof a.instructions==='string'?a.instructions.slice(0,5000):''});
+ }
+ return {units};
+}
+function wizModulePreview(){
+ const a=WIZ.proposal;if(!a)return wizResponse();
+ const html=a.units.map((u,i)=>'<div class="step"><h3>Unidad '+(i+1)+' · '+esc(u.title)+'</h3><p>'+esc(u.period+' evaluación · '+u.hours+' horas · '+u.criteria.length+' criterios')+'</p><p><b>Criterios:</b> '+u.criteria.map(esc).join(' · ')+'</p><div class="grid">'+Object.entries(u.counts).map(([k,v])=>'<div class="step"><b>'+esc(GEN_PHASES[k])+'</b><p>'+v+' en banco · '+u.selection[k]+' a resolver</p></div>').join('')+'</div><p>Prueba: '+u.minutes+' minutos · penalización '+u.penalty+' · un intento</p><p>'+u.rows.length+' combinaciones de generación</p></div>').join('');
+ modal('Asistente IA · Revisar programación modular','<p><b>Paso 3 de 3 · '+a.units.length+' unidades y '+(a.units.length*2)+' instrumentos previstos.</b> Comprueba la distribución antes de incorporar la programación.</p>'+html+'<label class="pick"><input id="wizConfirm" type="checkbox"> He comprobado la distribución de criterios, las horas, los portafolios y las pruebas objetivas.</label><div class="row"><button class="primary" onclick="wizApply()">Crear programación y cola de generación</button><button onclick="wizForm()">Modificar distribución e instrucciones</button><button onclick="wizResponse()">Editar respuesta JSON</button></div><p class="muted">Se generará un banco independiente por unidad. Tras aprobar cada banco, Studio preparará su portafolio y su prueba objetiva.</p>');
+}
+function wizModuleApply(){
+ if(genBusy||wizBusy)throw Error('Generación en curso.');
+ if(!$('wizConfirm')?.checked)throw Error('Confirma la revisión de la programación modular.');
+ const w=WIZ,x=wizModuleContext(),a=wizValidateModuleProposal(generationDecodeJSON(w.raw),w,x);
+ if(DB.generalDraft||(DB.generalQueue||[]).length)throw Error('Hay una generación curricular pendiente. Termínala antes de iniciar otra programación modular.');
+ const p={id:uid('plan'),revision:1,group:w.group.trim(),year:w.year,title:'Programación docente · '+x.m.moduleName,moduleCode:x.m.moduleCode,moduleName:x.m.moduleName,curriculum:x.c,units:[],ceWeights:{},instrumentWeights:{portfolio:60,exam:40},pass:5,coverage:0,requireAllRA:true,allowFailedCE:false};
+ const drafts=[];
+ for(let i=0;i<a.units.length;i++){
+  const u=a.units[i],unit={id:uid('ud'),title:u.title,period:u.period,hours:u.hours,criteria:clone(u.criteria)};p.units.push(unit);
+  const d={id:uid('gen'),planId:p.id,unitId:unit.id,planRevision:p.revision,author:w.author.trim(),license:w.license,rows:u.rows.map(row=>({...row,id:uid('row'),documents:[],items:[]})),issues:[],createdAt:new Date().toISOString(),batchId:'module-'+p.id,batchIndex:i+1,batchTotal:a.units.length,wizard:{selection:u.selection,minutes:u.minutes,penalty:u.penalty,instructions:u.instructions,mode:'unit',moduleBatch:true,batchIndex:i+1,batchTotal:a.units.length}};
+  for(const row of d.rows)genRowValid(d,row,p,unit);drafts.push(d);
+ }
+ if(!planValid(p)||DB.plans.some(q=>q.moduleCode===p.moduleCode&&q.year===p.year&&norm(q.group)===norm(p.group)))throw Error('Programación no válida o ya existente para ese módulo, grupo y curso.');
+ DB.plans.push(p);DB.curricula[p.moduleCode]=clone(p.curriculum);DB.generalQueue=drafts.slice(1);DB.generalDraft=drafts[0];planActive=p.id;persist();genReview();notify('Programación creada con '+drafts.length+' unidades. Se generarán los bancos uno a uno; cada unidad tendrá portafolio y prueba objetiva propios.');
+}
 function wizRepair(){const w=WIZ;w.prompt=w.basePrompt+'\nCorrige la propuesta anterior sin cambiar los datos del encargo. Incidencia detectada: '+w.error+'\nPropuesta anterior: '+w.raw.slice(0,60000)+'\nDevuelve el objeto JSON completo corregido.';wizResponse()}
 function wizResponse(){
  const w=WIZ;modal('Asistente IA · Propuesta','<p><b>Paso 2 de 3 · Obtener una propuesta.</b> Studio enviará solo el encargo y el currículo autorizado; no datos del alumnado.</p>'+(w.error?'<div class="notice bad"><b>No se puede aceptar la propuesta</b><p>'+esc(w.error)+'</p><button onclick="wizRepair()">Preparar corrección</button></div>':'')+'<label>Prompt generado<textarea id="wizPrompt" rows="8" readonly>'+esc(w.prompt)+'</textarea></label><div class="row"><button onclick="wizCopy()">Copiar prompt</button><button onclick="dl(\'propuesta-unidad.txt\',WIZ.prompt,\'text/plain\')">Descargar prompt</button><button class="primary" id="wizRun" onclick="wizAPI()" '+(window.studioDesktop?.generate&&!wizBusy?'':'disabled')+'>Generar propuesta con IA</button></div><label>Respuesta de la IA (JSON)<textarea id="wizRaw" rows="9" oninput="WIZ.raw=this.value">'+esc(w.raw)+'</textarea></label><div class="row"><button class="primary" onclick="wizParse()">Validar propuesta</button><button onclick="wizForm()">Volver a instrucciones</button></div><p class="muted">En HTML copia el prompt a tu IA y pega su respuesta. En escritorio utiliza la configuración permanente.</p>');
