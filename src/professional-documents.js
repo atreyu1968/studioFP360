@@ -160,7 +160,7 @@ function proDossierModal(fromEditor=false){
  if(proDossierBusy)return;
  const today=new Date().toISOString().slice(0,10),ref='EXP-'+Date.now().toString(36).toUpperCase();
  const field=(k,l,v,t='text')=>'<label>'+l+'<input id="dossier-'+k+'" type="'+t+'" value="'+esc(v)+'" '+(t==='number'?'min="0" max="100" step="0.01"':'')+'></label>';
- modal('Generar expediente comercial','<p>Introduce una sola operación. Studio deriva presupuesto, pedido, albarán, factura, transferencia y extracto. Usa datos ficticios. El pago y el extracto contienen el total calculado: no los entregues si ese importe es una respuesta evaluable.</p><div class="grid">'+field('reference','Referencia',ref)+field('seller','Proveedor ficticio','Suministros de simulación')+field('buyer','Cliente ficticio','Cliente de simulación')+field('date','Fecha de pedido',today,'date')+field('delivery','Fecha de entrega y factura',today,'date')+field('payment','Fecha de pago',today,'date')+field('igic','Tipo IGIC del supuesto (%)',7,'number')+'</div><div class="tablewrap"><table><thead><tr><th>Artículo</th><th>Unidades</th><th>Precio (€)</th><th>Dto. (%)</th><th></th></tr></thead><tbody id="dossier-rows">'+proDossierRow({name:'Material de oficina',quantity:10,price:25,discount:0})+'</tbody></table></div><button onclick="proDossierAdd()">+ Partida</button><h3>Documentos que se incorporarán</h3>'+[['quote','Presupuesto'],['order','Pedido'],['delivery','Albarán'],['invoice','Factura'],['transfer','Transferencia (revela total)'],['bank','Extracto (revela total)']].map(([k,l])=>'<label class="pick"><input type="checkbox" data-dossier-kind="'+k+'" '+(['transfer','bank'].includes(k)?'':'checked')+'>'+l+'</label>').join('')+'<div id="dossier-preview"></div><button onclick="proDossierPreview()">Calcular vista previa docente</button><label class="pick"><input id="dossier-confirm" type="checkbox">He revisado los datos y los documentos seleccionados; no contienen respuestas que deban permanecer ocultas.</label><div class="row"><button class="primary" onclick="proDossierSave('+Boolean(fromEditor)+')">Generar documentos seleccionados</button><button onclick="'+(fromEditor?'editor()':"$('modal').close()")+'">Cancelar</button></div>')
+ modal('Generar expediente comercial','<p>Introduce una sola operación. Studio deriva presupuesto, pedido, albarán, factura, transferencia y extracto. Usa datos ficticios. El pago y el extracto contienen el total calculado: no los entregues si ese importe es una respuesta evaluable.</p><div class="grid">'+field('reference','Referencia',ref)+field('seller','Proveedor ficticio','Suministros de simulación')+field('buyer','Cliente ficticio','Cliente de simulación')+field('date','Fecha de pedido',today,'date')+field('delivery','Fecha de entrega y factura',today,'date')+field('payment','Fecha de pago',today,'date')+field('igic','Tipo IGIC del supuesto (%)',7,'number')+'</div><div class="tablewrap"><table><thead><tr><th>Artículo</th><th>Unidades</th><th>Precio (€)</th><th>Dto. (%)</th><th></th></tr></thead><tbody id="dossier-rows">'+proDossierRow({name:'Material de oficina',quantity:10,price:25,discount:0})+'</tbody></table></div><button onclick="proDossierAdd()">+ Partida</button><h3>Documentos que se incorporarán</h3>'+[['quote','Presupuesto'],['order','Pedido'],['delivery','Albarán'],['invoice','Factura'],['transfer','Transferencia (revela total)'],['bank','Extracto (revela total)']].map(([k,l])=>'<label class="pick"><input type="checkbox" data-dossier-kind="'+k+'" '+(['transfer','bank'].includes(k)?'':'checked')+'>'+l+'</label>').join('')+''+(fromEditor?'':'<details><summary>Generar también actividades contables</summary><div id="dossier-accounting">'+proDossierCurriculumHTML()+'</div></details>')+'<div id="dossier-preview"></div><button onclick="proDossierPreview()">Calcular vista previa docente</button><label class="pick"><input id="dossier-confirm" type="checkbox">He revisado los datos y los documentos seleccionados; no contienen respuestas que deban permanecer ocultas.</label><div class="row"><button class="primary" onclick="proDossierSave('+Boolean(fromEditor)+')">Generar documentos seleccionados</button><button onclick="'+(fromEditor?'editor()':"$('modal').close()")+'">Cancelar</button></div>')
 }
 function proDossierRead(){
  const val=k=>$('dossier-'+k).value,number=v=>v.trim()===''?NaN:Number(v);
@@ -172,8 +172,9 @@ async function proDossierSave(fromEditor=false){
  try{
   if(!$('dossier-confirm').checked)throw Error('Confirma la revisión documental.');
   const d=proDossierRead(),selected=new Set([...document.querySelectorAll('[data-dossier-kind]:checked')].map(el=>el.dataset.dossierKind)),models=d.documents.filter(x=>selected.has(x.kind));
-  if(!models.length)throw Error('Selecciona al menos un documento.');
+  if(!models.length&&!(!fromEditor&&$('dossier-create-activities')?.checked))throw Error('Selecciona al menos un documento.');
   const original=fromEditor?edit:null;proDossierBusy=true;
+  if(!fromEditor&&$('dossier-create-activities')?.checked){await proDossierCommitActivities(d);return;}
   const docs=[];for(const m of models)docs.push(await proDocRender(m));
   if(fromEditor&&edit!==original)throw Error('La actividad cambió durante la generación.');
   if(new Set(docs.map(x=>x.id)).size!==docs.length||docs.some(x=>DB.documents.some(y=>y.id===x.id)))throw Error('Identificadores documentales duplicados.');
@@ -218,8 +219,33 @@ function proDossierSteps(d,selected=['purchase','payment','ledger','trial_balanc
 function proDossierActivities(d,p,u,author,criteria,id,selected,difficulty='media'){
  if(!author?.trim()||!['baja','media','alta'].includes(difficulty))throw Error('Autoría o dificultad no válida.');
  const steps=proDossierSteps(d,selected),model={company:d.documents.find(x=>x.kind==='invoice').recipient,month:d.documents.find(x=>x.kind==='invoice').date.slice(0,7),tax:d.documents.find(x=>x.kind==='invoice').fields.igic,steps};
- for(const step of steps)if(!cycleCompatible(p,u,step.type).includes(criteria[step.type]))throw Error('Selecciona un CE compatible para '+step.title);
+ for(const step of steps)if(!cycleCompatible(p,u,step.type).includes(criteria[step.title]||criteria[step.type]))throw Error('Selecciona un CE compatible para '+step.title);
  const activities=cycleItems(model,p,u,author,criteria,id);
  activities.forEach(q=>{q.caseTitle='Expediente comercial · '+d.reference;q.caseIntro='Empresa compradora ficticia: '+model.company+'. Compra de mercaderías a crédito y pago por transferencia. IGIC íntegramente deducible en el supuesto. Solo movimientos del expediente, sin saldos iniciales.';q.difficulty=difficulty;q.hints=[]});
  return {activities,steps}
+}
+
+function proDossierCurriculumHTML(planId='',unitId=''){
+ const plans=DB.plans.filter(p=>planValid(p)&&p.curriculum.catalogId&&['0441','0654','0650'].includes(p.moduleCode)),p=plans.find(x=>x.id===planId)||plans[0],u=p?.units.find(x=>x.id===unitId)||p?.units[0];
+ if(!p||!u)return '<p>Se requiere una programación contable validada y una unidad con criterios.</p>';
+ const opt=(v,l,selected)=>'<option value="'+esc(v)+'" '+(selected?'selected':'')+'>'+esc(l)+'</option>';
+ return '<label class="pick"><input type="checkbox" id="dossier-create-activities"> Crear expediente de actividades además de documentos</label><label>Programación<select id="dossier-plan" onchange="proDossierRefresh(this.value)">'+plans.map(x=>opt(x.id,x.moduleName+' · '+x.group,x.id===p.id)).join('')+'</select></label><label>Unidad<select id="dossier-unit" onchange="proDossierRefresh('+js(p.id)+',this.value)">'+p.units.map(x=>opt(x.id,x.title,x.id===u.id)).join('')+'</select></label><label>Autoría<input id="dossier-author" value="'+esc(SETTINGS.teacherName||'')+'"></label><label>Dificultad<select id="dossier-difficulty">'+['baja','media','alta'].map(x=>opt(x,x,x==='media')).join('')+'</select></label>'+[['purchase','journal','Compra'],['payment','journal','Pago'],['ledger','ledger','Libro mayor'],['trial_balance','trial_balance','Balance de comprobación']].map(([key,type,title])=>{const compatible=cycleCompatible(p,u,type);return '<div class="step"><label class="pick"><input type="checkbox" data-dossier-step="'+key+'" '+(compatible.length?'checked':'disabled')+'>'+title+'</label><label>RA / CE<select id="dossier-ce-'+key+'"><option value="">Seleccionar…</option>'+compatible.map(k=>opt(k,k,false)).join('')+'</select></label></div>'}).join('')+'<p class="muted">En este modo se adjuntan únicamente los justificantes necesarios a cada actividad. La selección de documentos de arriba se utiliza solo en el modo documental.</p><div id="dossier-count"></div>'
+}
+function proDossierRefresh(planId,unitId=''){const el=$('dossier-accounting');el.innerHTML=proDossierCurriculumHTML(planId,unitId);if($('dossier-create-activities'))$('dossier-create-activities').checked=true}
+async function proDossierCommitActivities(d){
+ const p=planFor($('dossier-plan').value),u=p?.units.find(x=>x.id===$('dossier-unit').value);
+ if(!p||!u||!planValid(p)||!p.curriculum.catalogId)throw Error('Programación o unidad inválida.');
+ const revision=p.revision,author=$('dossier-author').value.trim(),difficulty=$('dossier-difficulty').value;
+ const selected=[...document.querySelectorAll('[data-dossier-step]:checked')].map(e=>e.dataset.dossierStep),steps=proDossierSteps(d,selected),criteria={};
+ for(const step of steps){const ce=$('dossier-ce-'+step.key).value;if(!cycleCompatible(p,u,step.type).includes(ce))throw Error('Selecciona RA/CE para '+step.title);criteria[step.title]=ce;criteria[step.type]=ce}
+ const id=uid('exp'),result=proDossierActivities(d,p,u,author,criteria,id,selected,difficulty);
+ if(DB.items.some(q=>q.caseTitle===result.activities[0].caseTitle))throw Error('La referencia de expediente ya existe.');
+ const kinds=new Set(result.steps.flatMap(x=>x.documentKinds)),models=d.documents.filter(x=>kinds.has(x.kind)),docs=[];
+ for(const m of models)docs.push({kind:m.kind,doc:await proDocRender(m)});
+ if(planFor(p.id)?.revision!==revision)throw Error('La programación cambió durante la generación.');
+ const byKind=new Map(docs.map(x=>[x.kind,x.doc.id]));
+ for(let i=0;i<result.activities.length;i++){const q=result.activities[i];q.documents=result.steps[i].documentKinds.map(k=>byKind.get(k)).filter(Boolean);const errors=[...validate(q),...catalogueResourceErrors(q)];if(errors.length)throw Error(q.title+': '+errors.join('; '))}
+ if(caseErrors({id,items:result.activities}).length)throw Error('Expediente no válido.');
+ if(result.activities.some(q=>DB.items.some(x=>x.id===q.id||x.caseTitle===q.caseTitle))||docs.some(x=>DB.documents.some(y=>y.id===x.doc.id)))throw Error('Conflicto de identificadores.');
+ DB.items.push(...result.activities);DB.documents.push(...docs.map(x=>x.doc));persist();$('modal').close();go('cases');notify(result.activities.length+' actividades y '+docs.length+' documentos incorporados. Revisa las declaraciones editoriales.');
 }
