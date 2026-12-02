@@ -29,7 +29,7 @@ function genCheckItem(q,d,r,p,u){
  if(q.documents.some(id=>!r.documents.includes(id)||!DB.documents.some(x=>x.id===id&&docValid(x))))errors.push('Documento no autorizado.');
  if(q.type==='journal'&&q.data.accepted.some(a=>a.some(x=>!/^\d{3,8}$/.test(x[0]))))errors.push('Cuenta contable no numérica.');
  if(errors.length)throw Error(errors.join('; '));
- if(q.type!=='open_response'&&assessFraction(q,aiCanonical(q))!==1)throw Error('La respuesta prevista no obtiene puntuación completa en el motor.');
+ if(q.type!=='open_response'){const automatic=aedMixed(q)?aedMixedAuto(q):q;if(assessFraction(automatic,aiCanonical(automatic))!==1)throw Error('La respuesta automática prevista no obtiene puntuación completa en el motor.');}
  return q
 }
 function genNormalize(raw,d,r,p,u,id=null){
