@@ -18,7 +18,7 @@ function aiMakePrompt(){
 }
 function aiGenerate(){try{aiMakePrompt();notify('Prompt listo. Revísalo antes de enviarlo.')}catch(e){notify(e.message)}}
 async function aiCopy(){if(!aiPrompt)return;try{await navigator.clipboard.writeText(aiPrompt);notify('Prompt copiado.')}catch{let a=$('aiPrompt');a.focus();a.select();notify('Seleccionado: pulsa Ctrl+C o Cmd+C.')}}
-function aiCanonical(q){let d=q.data;if(q.type==='open_response')return d.reference;if(MULTI_TYPES.includes(q.type)||CHOICE_TYPES.includes(q.type)||q.type==='numeric'||q.type==='ordering'||q.type==='matching')return clone(d.correct);if(q.type==='text')return d.accepted[0];if(q.type==='journal')return clone(d.accepted[0]);return d.fields.map(f=>f.kind==='number'?f.correct:f.accepted[0])}
+function aiCanonical(q){let d=q.data;if(q.type==='open_response')return d.reference;if(MULTI_TYPES.includes(q.type)||CHOICE_TYPES.includes(q.type)||q.type==='numeric'||q.type==='ordering'||q.type==='matching')return clone(d.correct);if(q.type==='text')return d.accepted[0];if(q.type==='journal')return clone(d.accepted[0]);return d.fields.map(f=>f.kind==='number'?f.correct:f.kind==='order'?JSON.stringify(f.correct):f.accepted[0])}
 function aiSignature(q){return JSON.stringify([q.moduleCode,q.ra,q.ce,q.type,norm(q.prompt)]);}
 function aiParse(){
   aiDrafts=[];aiIssues=[];
