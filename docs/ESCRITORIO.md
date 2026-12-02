@@ -21,7 +21,7 @@ En el sistema de destino:
 
 | Sistema | Comando | Resultado previsto |
 |---|---|---|
-| Windows x64 | `npm run dist:win` | Instalador NSIS EXE |
+| Windows x64 | `npm run dist:win` | Instalador NSIS EXE y ejecutable portable |
 | macOS Intel y Apple Silicon | `npm run dist:mac` | Imágenes DMG x64 y arm64 |
 | Linux x64 | `npm run dist:linux` | AppImage y paquete DEB |
 
@@ -38,3 +38,13 @@ No se han generado binarios ni firmado instaladores en esta versión. Los script
 5. Petición API explícita a un proveedor real autorizado, manejo de errores y cancelación; ninguna clave en registros o exportaciones.
 6. Acceso restringido al puente IPC; navegación externa bloqueada; comprobar que documentos no ejecutan contenido activo.
 7. Verificar los tres sistemas con datos ficticios antes de distribuir al profesorado.
+
+## Modo portable Windows (0.4.0-rc.2)
+
+El ejecutable portable generado por electron-builder utiliza PORTABLE_EXECUTABLE_DIR para localizar su carpeta original. Crea AulaFP360-datos/workspace.json y conserva una copia anterior workspace.json.bak. No guarda el proyecto en el directorio temporal de extracción. El arranque comprueba que la carpeta es escribible; si falla, no cambia automáticamente a un espacio de trabajo local. La barra superior identifica el guardado en unidad portable.
+
+Para migrar desde una instalación anterior, exporta el proyecto JSON, inicia el ejecutable portable e importa la copia. No se copian proyectos automáticamente. Cierra Studio antes de expulsar el dispositivo. Conserva copias independientes en medios autorizados por el centro.
+
+El perfil docente, verificador del PIN y clave API permanecen en la configuración local del sistema operativo, no en la carpeta portable. Configúralos en cada equipo. Los proyectos e informes del USB no están cifrados por Studio: usa una unidad protegida y respeta las condiciones de custodia del centro. No utilices pendrives sin protección con datos reales de alumnado.
+
+Las pruebas unitarias simulan rutas Windows y verifican escritura y persistencia de archivos en un directorio temporal. Queda pendiente instalar y ejecutar los binarios reales en equipos de destino y comprobar el traslado entre equipos con un dispositivo USB.
