@@ -60,6 +60,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     assert page.evaluate("DB.generalDraft.rows.every(r=>DB.plans[0].units[0].criteria.includes(r.key))")
     assert 'Unidad 1/2' in page.locator('#modalBody').inner_text()
     # La primera unidad usa un único CE con interacción de campos, lo que permite simular la generación y probar el avance automático de la cola.
+    assert page.evaluate("(k)=>genDraft().rows.length===3 && genDraft().rows.every(r=>r.key===k && r.type==='fields')",first_field),page.evaluate("genDraft().rows.map(r=>({key:r.key,type:r.type,phase:r.phase}))")
     page.evaluate("""()=>{
       let d=genDraft(),i=0;
       for(const r of d.rows){
@@ -71,7 +72,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
       persist();
     }""")
     page.evaluate("genCommit()")
-    page.wait_for_function("DB.generalSets.length===1 && DB.generalDraft.batchIndex===2 && DB.generalQueue.length===0")
+    page.wait_for_function("DB.generalSets.length===1 && DB.generalDraft.batchIndex===2 && (DB.generalQueue||[]).length===0")
     assert page.evaluate("DB.generalSets[0].batchIndex===1 && DB.generalDraft.unitId===DB.plans[0].units[1].id")
     assert not errors,errors
     print('Programación modular: una unidad por RA, distribución personalizada, criterios repetidos entre unidades, validación de cobertura y cola independiente por unidad: OK')
