@@ -67,7 +67,7 @@ function aedEditor(q){return '<p>Definición AED · '+esc(q.data.definition?.nam
 function aedApplyEdit(){try{const data=JSON.parse($('aedEditJSON').value),errors=aedErrors(data);if(errors.length)throw Error(errors.join('; '));edit.data=data;editor();notify('Definición actualizada.')}catch(e){notify(e.message)}}
 function aedCatalogHTML(){const ts=(DB.typeTemplates||[]).filter(t=>t.type==='aed');return '<div class="card"><h2>Diseñador IA · Tipos compuestos AED</h2><p>Crea diseños propios combinando bloques de consulta y respuesta; guárdalos como plantillas reutilizables.</p><div class="row"><button class="primary" onclick="aedStart()">Diseñar tipo de ejercicio con IA</button><button onclick="aedPreview(aedExampleTemplate())">Probar conciliación visual</button><button onclick="dl(\'Guia-AED-v1.txt\',aedGuide(),\'text/plain\')">Guía AED</button></div>'+ts.map(t=>'<div class="fileline"><b>'+esc(t.name)+' · v'+esc(t.version)+'</b><button onclick="aedPreview(DB.typeTemplates.find(t=>t.id==='+js(t.id)+'))">Probar diseño</button></div>').join('')+'</div>'}
 
-function aedLayout(d){return {definition:d.definition,fields:d.fields.map(f=>[f.label,f.kind]),blocks:d.blocks.map(b=>[b.kind,b.title,b.indices||null,b.columns||null])}}
+function aedLayout(d){return {definition:[d.definition.id,d.definition.version,d.definition.name],fields:d.fields.map(f=>[f.label,f.kind]),blocks:d.blocks.map(b=>[b.kind,b.title,b.indices||null,b.columns||null])}}
 function aedMatchesLayout(d,reference){return !aedErrors(d).length&&!aedErrors(reference).length&&JSON.stringify(aedLayout(d))===JSON.stringify(aedLayout(reference))}
 function aedAIControls(f){
  if(f.type!=='aed')return '';
