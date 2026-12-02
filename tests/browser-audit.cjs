@@ -198,6 +198,52 @@ const assert=require('node:assert/strict');
    assert.ok(report.supervision.events.some(e=>e.kind==='desbloqueo-docente'));
    console.log('E2E: copias inicial y final, pantalla completa, PIN incorrecto rechazado, autorización docente y entrega supervisada.');
   }finally{await supervised.screenshot({path:'browser-audit-supervised.png',fullPage:true}).catch(()=>{});await supervised.close()}
+  // SCORM 1.2: actual runtime against a strict, persistent LMS test double.
+  const scorm=await page.evaluate(()=>{
+   const q={...newItem('numeric'),title:'SCORM numérico',moduleCode:'TESTSCORM',moduleName:'Módulo ficticio',ra:'RA1',ce:'CEa',prompt:'Introduce 25.',feedback:'Resultado esperado',data:{correct:25,tolerance:.01}};
+   const st={...newStage('exam'),pool:[q.id],count:1};
+   const p={...clone(BASE.project),title:'Auditoría SCORM',moduleCode:q.moduleCode,moduleName:q.moduleName,kind:'exam',coverageVersion:0,supervised:false,stages:[st]};
+   const pack=build(p,[q],[]);return {html:runtimeHTML(pack,'scorm'),id:q.id}
+  });
+  const lms=await browser.newPage({acceptDownloads:true});
+  lms.on('pageerror',e=>errors.push('SCORM: '+e.message));lms.on('dialog',d=>d.accept());
+  try{
+   await lms.addInitScript(()=>{
+    const key='audit-lms',initial={'cmi.core.student_id':'LMS-001','cmi.core.student_name':'Alumno LMS ficticio','cmi.core.lesson_status':'not attempted'};
+    const state=JSON.parse(sessionStorage.getItem(key)||'null')||{values:initial,calls:[]};
+    let active=false;
+    const save=()=>sessionStorage.setItem(key,JSON.stringify(state));
+    window.auditLMS=state;
+    window.API={
+     LMSInitialize:()=>{if(active)return 'false';active=true;state.calls.push('initialize');save();return 'true'},
+     LMSGetValue:k=>active?state.values[k]||'':'',
+     LMSSetValue:(k,v)=>{if(!active||k==='cmi.suspend_data'&&v.length>4096)return 'false';state.values[k]=v;state.calls.push('set:'+k);save();return 'true'},
+     LMSCommit:()=>{if(!active)return 'false';state.calls.push('commit');save();return 'true'},
+     LMSFinish:()=>{if(!active)return 'false';active=false;state.calls.push('finish');save();return 'true'}
+    };
+   });
+   await lms.route('http://127.0.0.1:8765/aed-scorm.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:scorm.html}));
+   await lms.goto('http://127.0.0.1:8765/aed-scorm.html');
+   assert.equal(await lms.locator('#student').inputValue(),'Alumno LMS ficticio');
+   assert.equal(await lms.locator('#studentId').inputValue(),'LMS-001');
+   await lms.locator('#group').fill('Grupo de auditoría');
+   await lms.getByRole('button',{name:'Comenzar',exact:true}).click();
+   await lms.locator('#question [data-answer]').fill('25');
+   await lms.locator('#question [data-answer]').press('Tab');
+   await lms.evaluate(()=>{capture();persist()});
+   const prior=await lms.evaluate(()=>({id:S.reportId,values:auditLMS.values}));
+   assert.equal(prior.values['cmi.core.lesson_status'],'incomplete');assert.ok(prior.values['cmi.suspend_data'].length<=4096);
+   // Remove local state before reopening so recovery genuinely uses LMS data.
+   await lms.evaluate(()=>{window.addEventListener('pagehide',()=>localStorage.removeItem(KEY),{once:true})});
+   await lms.reload();
+   await lms.waitForFunction(()=>S?.reportId);
+   assert.equal(await lms.evaluate(()=>S.reportId),prior.id);
+   assert.equal(await lms.locator('#question [data-answer]').inputValue(),'25');
+   await lms.getByRole('button',{name:'Entregar prueba',exact:true}).click();
+   const final=await lms.evaluate(()=>({values:auditLMS.values,calls:auditLMS.calls,completed:S.completed}));
+   assert.equal(final.completed,true);assert.equal(final.values['cmi.core.score.raw'],'100');assert.equal(final.values['cmi.core.score.min'],'0');assert.equal(final.values['cmi.core.score.max'],'100');assert.equal(final.values['cmi.core.lesson_status'],'passed');assert.equal(final.values['cmi.core.exit'],'');assert.ok(final.calls.includes('commit'));assert.ok(final.calls.includes('finish'));
+   console.log('E2E: SCORM inicializado, progreso restaurado desde LMS, nota 100/100 y estado passed registrados.');
+  }finally{await lms.close()}
   assert.deepEqual(errors,[]);
   console.log('Pruebas de navegador superadas.');
  }finally{await page.screenshot({path:'browser-audit.png',fullPage:true}).catch(()=>{});await browser.close()}
