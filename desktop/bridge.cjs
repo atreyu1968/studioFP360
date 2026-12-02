@@ -24,4 +24,24 @@ async function prepareWorkspace(location){
  await fs.rmdir(probe);
  return location.file;
 }
-module.exports={loadWorkspace,saveWorkspace,validateWorkspace,requestSpec,generate,workspaceLocation,prepareWorkspace};
+// Chromium and Node can spell the same Windows path differently (8.3 aliases,
+// escaping and drive-letter casing). Resolve the physical path, retaining the
+// exact internal ASAR member. Do not permit a directory or a wildcard.
+function localEntryGuard(index,platform=process.platform,realpath=require('node:fs').realpathSync.native){
+ const {fileURLToPath}=require('node:url'),p=platform==='win32'?path.win32:path.posix;
+ function identity(raw){
+  const normalized=p.normalize(raw);
+  if(!p.isAbsolute(normalized))throw Error('Ruta no absoluta');
+  const components=normalized.split(p.sep),archive=components.findIndex(c=>c.toLowerCase().endsWith('.asar'));
+  const physical=archive<0?normalized:components.slice(0,archive+1).join(p.sep);
+  const member=archive<0?'':components.slice(archive+1).join('/');
+  return JSON.stringify([realpath(physical),member]);
+ }
+ const expected=identity(index);
+ return input=>{try{
+  const u=new URL(input);
+  if(u.protocol!=='file:'||u.hostname||u.search||u.hash||u.username||u.password)return false;
+  return identity(fileURLToPath(u,{windows:platform==='win32'}))===expected;
+ }catch{return false}};
+}
+module.exports={loadWorkspace,saveWorkspace,validateWorkspace,requestSpec,generate,workspaceLocation,prepareWorkspace,localEntryGuard};
