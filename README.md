@@ -1,6 +1,13 @@
-# AulaFP360 Studio · 0.4.0-rc.1 (candidata en validación)
+# AulaFP360 Studio · 0.4.0-rc.2 (candidata en validación)
 
 Motor didáctico común de Administración y Gestión: elaboración, selección, distribución y evaluación de recursos digitales. Proyecto autónomo, sin dependencia de CoordinaFP ni servidor. La IA es opcional: prompts en HTML y conexión API mediante el puente de escritorio. La integración con CoordinaFP se reserva para una fase posterior.
+
+## Novedades 0.4.0-rc.2
+
+- Corrección de deduplicación entre bancos contables.
+- Demostración TEB: 300 actividades distintas, portafolio y examen de 100 actividades, tres casos contables y expediente de 28 alumnos ficticios, con importación de unidad y 44 informes sintéticos recalificados.
+- Windows portable conserva el espacio de trabajo junto al ejecutable, con copia anterior. Las credenciales y el perfil permanecen en el sistema local.
+- Compilación candidata para Windows x64, Linux x64 y macOS x64/arm64 tras superar la validación; inventario y SHA-256 de las distribuciones. Sin firma digital ni publicación estable hasta verificar los binarios.
 
 ## Novedades 0.4.0-rc.1
 
