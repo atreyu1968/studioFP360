@@ -1,0 +1,122 @@
+"""Smoke test of the actual RC2 distributions, using only a temporary profile.
+Run on a disposable CI runner, not on an existing teacher workstation.
+"""
+import argparse, hashlib, json, os, shutil, socket, subprocess, sys, tempfile, time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+parser=argparse.ArgumentParser()
+parser.add_argument('artifact',type=Path)
+parser.add_argument('kind',choices=['portable','setup','appimage','deb'])
+args=parser.parse_args()
+artifact=args.artifact.resolve()
+# download-artifact preserves the dist/ directory when paths share a root.
+files=list(artifact.rglob('SHA256SUMS.txt'))
+assert len(files)==1,files
+manifest=files[0]
+for line in manifest.read_text(encoding='utf-8').splitlines():
+    digest,name=line.split('  ',1)
+    f=manifest.parent/name
+    with f.open('rb') as stream:
+        assert hashlib.file_digest(stream,'sha256').hexdigest()==digest,name
+patterns={'portable':'*-portable.exe','setup':'*-setup.exe','appimage':'*.AppImage','deb':'*.deb'}
+matches=list(manifest.parent.glob(patterns[args.kind]))
+assert len(matches)==1,matches
+source=matches[0]
+with tempfile.TemporaryDirectory(prefix='studio-packaged-') as tmp:
+    root=Path(tmp)
+    profile=root/'profile'
+    profile.mkdir()
+    if args.kind=='portable':
+        exe=root/source.name
+        shutil.copy2(source,exe)
+    elif args.kind=='setup':
+        install=root/'installed'
+        subprocess.run([str(source),'/S','/D='+str(install)],check=True,timeout=180)
+        matches=list(install.glob('AulaFP360 Studio.exe'))
+        assert len(matches)==1,list(install.iterdir())
+        exe=matches[0]
+    elif args.kind=='appimage':
+        image=root/'studio.AppImage'
+        shutil.copy2(source,image)
+        image.chmod(0o755)
+        subprocess.run([str(image),'--appimage-extract'],cwd=root,check=True,timeout=180,stdout=subprocess.DEVNULL)
+        exe=root/'squashfs-root'/'AppRun'
+    else:
+        install=root/'deb'
+        subprocess.run(['dpkg-deb','-x',str(source),str(install)],check=True,timeout=180)
+        matches=list(install.glob('opt/*/aulafp360-studio'))
+        if not matches:
+            matches=[p for p in (install/'opt').glob('*/*') if p.is_file() and p.name.lower() in ('aulafp360 studio','aulafp360-studio')]
+        assert len(matches)==1,matches
+        exe=matches[0]
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1',0))
+        port=sock.getsockname()[1]
+    command=[str(exe),f'--user-data-dir={profile}',f'--remote-debugging-port={port}','--remote-debugging-address=127.0.0.1']
+    if sys.platform.startswith('linux'):
+        command+=['--no-sandbox']
+    env=os.environ.copy()
+    env.pop('PORTABLE_EXECUTABLE_DIR',None)
+    env.pop('ELECTRON_RUN_AS_NODE',None)
+    log=root/'electron.log'
+    with log.open('wb') as stream:
+        proc=subprocess.Popen(command,env=env,stdout=stream,stderr=subprocess.STDOUT,cwd=root)
+    browser=None
+    try:
+        with sync_playwright() as pw:
+            for i in range(60):
+                try:
+                    browser=pw.chromium.connect_over_cdp(f'http://127.0.0.1:{port}',timeout=1500)
+                    break
+                except Exception:
+                    if proc.poll() is not None:
+                        raise RuntimeError(f'El proceso terminó: {proc.returncode}')
+                    time.sleep(1)
+            assert browser is not None,'No se pudo conectar al ejecutable empaquetado'
+            context=browser.contexts[0]
+            page=next((p for p in context.pages if p.url.startswith('file:')),None)
+            if page is None:
+                page=context.wait_for_event('page',timeout=30000)
+            page.wait_for_function("typeof desktopReady!=='undefined' && desktopReady===true",timeout=30000)
+            mode='portable' if args.kind=='portable' else 'local'
+            assert page.evaluate('window.studioDesktop.workspaceMode()')==mode
+            assert page.evaluate('typeof require')=='undefined'
+            page.evaluate("loadDemo();DB.project.title='Binario RC2 prueba 1';persist()")
+            data=root/'AulaFP360-datos' if mode=='portable' else profile
+            file=data/'workspace.json'
+            def saved(title):
+                for i in range(100):
+                    try:
+                        if json.loads(file.read_text(encoding='utf-8'))['project']['title']==title:
+                            return
+                    except (OSError,ValueError,KeyError):
+                        pass
+                    time.sleep(.15)
+                raise AssertionError('No se guardó '+title)
+            saved('Binario RC2 prueba 1')
+            page.evaluate("DB.project.title='Binario RC2 prueba 2';persist()")
+            saved('Binario RC2 prueba 2')
+            assert json.loads((data/'workspace.json.bak').read_text(encoding='utf-8'))['project']['title']=='Binario RC2 prueba 1'
+            page.reload()
+            page.wait_for_function("typeof desktopReady!=='undefined' && desktopReady===true",timeout=30000)
+            assert page.evaluate('DB.project.title')=='Binario RC2 prueba 2'
+            if mode=='portable':
+                assert not (profile/'workspace.json').exists()
+            # CDP screenshot of the actual packaged application.
+            output=Path.cwd()/'packaged-evidence'
+            output.mkdir(exist_ok=True)
+            page.screenshot(path=str(output/(args.kind+'.png')))
+            print(f'Binario {args.kind}: SHA256, arranque, IPC, guardado, copia y recarga: OK')
+            browser.close()
+    except Exception:
+        print(log.read_text(encoding='utf-8',errors='replace')[-6000:])
+        raise
+    finally:
+        if proc.poll() is None:
+            if sys.platform=='win32':
+                subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
+            else:
+                proc.terminate()
+            try: proc.wait(timeout=15)
+            except subprocess.TimeoutExpired: proc.kill();proc.wait()
