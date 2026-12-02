@@ -130,3 +130,5 @@ function wizModuleSetAEDDesign(index,id){
  if(id&&!u.rows.some(r=>r.type==='aed')){notify('Esta unidad no tiene filas AED.');return}
  u.aedTemplateId=id||''
 }
+
+function aedStudioFieldCorrect(f,a){if(f.kind==='order'){try{const x=typeof a==='string'?JSON.parse(a):a;return Array.isArray(x)&&same(x,f.correct)}catch{return false}}if(f.kind==='number')return Number.isFinite(number(a))&&Math.abs(number(a)-f.correct)<=f.tolerance+1e-9;return Array.isArray(f.accepted)&&f.accepted.some(x=>norm(x)===norm(a))}
