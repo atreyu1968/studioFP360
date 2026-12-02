@@ -132,3 +132,12 @@ function wizModuleSetAEDDesign(index,id){
 }
 
 function aedStudioFieldCorrect(f,a){if(f.kind==='order'){try{const x=typeof a==='string'?JSON.parse(a):a;return Array.isArray(x)&&same(x,f.correct)}catch{return false}}if(f.kind==='number')return Number.isFinite(number(a))&&Math.abs(number(a)-f.correct)<=f.tolerance+1e-9;return Array.isArray(f.accepted)&&f.accepted.some(x=>norm(x)===norm(a))}
+
+function aedFormulaExpected(x,fields){
+ if(Object.hasOwn(x,'value'))return x.value;
+ if(Object.hasOwn(x,'field'))return fields[x.field]?.correct??null;
+ if(x.op==='round'){const n=aedFormulaExpected(x.value,fields);if(n===null)return null;const p=10**x.decimals;return Math.round((n+Number.EPSILON)*p)/p}
+ if(x.op==='min'||x.op==='max'){const a=x.args.map(v=>aedFormulaExpected(v,fields));if(a.some(v=>v===null))return null;return x.op==='min'?Math.min(...a):Math.max(...a)}
+ const a=aedFormulaExpected(x.left,fields),b=aedFormulaExpected(x.right,fields);if(a===null||b===null||x.op==='div'&&b===0)return null;
+ const n=x.op==='add'?a+b:x.op==='sub'?a-b:x.op==='mul'?a*b:a/b;return Number.isFinite(n)?n:null
+}
