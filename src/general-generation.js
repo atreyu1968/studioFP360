@@ -210,7 +210,7 @@ let WIZ=null,wizBusy=false;
 function wizStart(mode='unit'){
  if(genBusy||wizBusy){notify('Hay una generación en curso.');return}
  const plans=DB.plans.filter(p=>planValid(p)&&p.curriculum.catalogId);
- WIZ={mode,planId:mode==='module'?'':plans[0]?.id||'',unitId:'',catalogId:mode==='module'?'':plans[0]?.curriculum.catalogId||'',group:mode==='module'?'':plans[0]?.group||'',year:plans[0]?.year||'2026-2027',author:SETTINGS.teacherName||'',license:'CC BY-SA 4.0',brief:'',counts:{training:'',guided:'',assessment:'',exam:''},proposal:null,prompt:'',raw:'',confirmed:false,unitMode:'ra',unitCount:0,moduleAssignments:[]};
+ WIZ={mode,planId:mode==='module'?'':plans[0]?.id||'',unitId:'',catalogId:mode==='module'?'':plans[0]?.curriculum.catalogId||'',group:mode==='module'?'':plans[0]?.group||'',year:mode==='module'?'2026-2027':plans[0]?.year||'2026-2027',author:SETTINGS.teacherName||'',license:'CC BY-SA 4.0',brief:'',counts:{training:'',guided:'',assessment:'',exam:''},proposal:null,prompt:'',raw:'',confirmed:false,unitMode:'ra',unitCount:0,moduleAssignments:[]};
  if(mode==='module')wizModuleResetAssignments();
  wizForm();
 }
