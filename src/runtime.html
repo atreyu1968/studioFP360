@@ -57,7 +57,7 @@ function assessFraction(q,a){
   if(q.partial===true){let d=q.data;
     if(FIELD_TYPES.includes(q.type)||OFFICE_TYPES.includes(q.type)){
       if(!Array.isArray(a)||a.length!==d.fields.length)return 0;
-      return d.fields.filter((f,i)=>!blank(a[i])&&(f.kind==='number'?Number.isFinite(number(a[i]))&&Math.abs(number(a[i])-f.correct)<=f.tolerance+1e-9:f.accepted.some(x=>q.type==='docx_submission'&&f.label==='Contiene'?norm(a[i]).includes(norm(x)):norm(x)===norm(a[i])))).length/d.fields.length;
+      let weights=d.fields.map(f=>f.weight??1),total=weights.reduce((sum,w)=>sum+w,0);if(!weights.every(w=>Number.isFinite(w)&&w>0)||!Number.isFinite(total)||total<=0)return 0;return d.fields.reduce((sum,f,i)=>sum+(!blank(a[i])&&(f.kind==='number'?Number.isFinite(number(a[i]))&&Math.abs(number(a[i])-f.correct)<=f.tolerance+1e-9:f.accepted.some(x=>q.type==='docx_submission'&&f.label==='Contiene'?norm(a[i]).includes(norm(x)):norm(x)===norm(a[i])))?weights[i]:0),0)/total;
     }
     if((q.type==='ordering'||q.type==='matching')&&Array.isArray(a)&&a.length===d.correct.length)return d.correct.filter((x,i)=>x===a[i]).length/d.correct.length;
     if(MULTI_TYPES.includes(q.type)&&Array.isArray(a)){let right=new Set(d.correct),selected=new Set(a);return Math.max(0,([...selected].filter(x=>right.has(x)).length-[...selected].filter(x=>!right.has(x)).length)/right.size)}
