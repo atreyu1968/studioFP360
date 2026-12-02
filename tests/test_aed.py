@@ -57,6 +57,43 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     p.evaluate("aiForm.type='aed';render()")
     assert p.get_by_label('Diseño AED de referencia').count()==1
     assert p.evaluate("()=>{const q={type:'aed',data:aedExampleData(),partial:false};return assessFraction(q,['15','100','1085','Sí','extra'])===0}")
+    # AED 1.1: formula AST is declarative and order fields are scored as complete permutations.
+    advanced=p.evaluate("aedAdvancedExampleTemplate()")
+    assert p.evaluate("(t)=>aedErrors(t.data).length===0",advanced)
+    assert p.evaluate("(t)=>aedTests(t).every(x=>Math.abs(x.expected-x.actual)<1e-9)",advanced)
+    badformula=json.loads(json.dumps(advanced));badformula['data']['blocks'][-1]['expression']={'op':'eval','code':'alert(1)'}
+    assert p.evaluate("(d)=>aedErrors(d).length>0",badformula['data'])
+    badformula=json.loads(json.dumps(advanced));badformula['data']['blocks'][-1]['expression']={'op':'div','left':{'field':0},'right':{'field':3}}
+    assert p.evaluate("(d)=>aedErrors(d).length>0",badformula['data'])
+    badorder=json.loads(json.dumps(advanced));badorder['data']['fields'][3]['correct']=['receive','receive','record','archive']
+    assert p.evaluate("(d)=>aedErrors(d).length>0",badorder['data'])
+    assert p.evaluate("async (t)=>{const z=aedPackage(t),r=await aedReadZip(z);return same(t,r)}",advanced)
+    p.evaluate("(t)=>aedPreview(t)",advanced)
+    frame2=p.frame_locator('#modal iframe')
+    frame2.locator('#student').fill('Alumno AED 1.1')
+    frame2.locator('#studentId').fill('DEMO-02')
+    frame2.locator('#group').fill('DEMO')
+    frame2.get_by_role('button',name='Comenzar',exact=True).click()
+    frame2.get_by_label('Precio unitario (€)',exact=True).fill('100')
+    frame2.get_by_label('Unidades',exact=True).fill('3')
+    frame2.get_by_label('Importe total (€)',exact=True).fill('300')
+    assert frame2.locator('[data-aed-formula="2"]').inner_text()=='300,00'
+    frame2.evaluate("""()=>{
+      const ol=document.querySelector('[data-aed-sort] ol'),want=['receive','check','record','archive'];
+      for(let i=0;i<want.length;i++){
+        let guard=0;
+        while(ol.children[i].dataset.orderId!==want[i]&&guard++<8){
+          const target=[...ol.children].find(x=>x.dataset.orderId===want[i]);
+          target.querySelector('[data-aed-move="-1"]').click();
+        }
+      }
+    }""")
+    assert frame2.locator('[data-aed-sort] input[data-acct-index]').input_value()=='["receive","check","record","archive"]'
+    frame2.get_by_role('button',name='Comprobar respuesta',exact=True).click()
+    assert frame2.locator('.metric').inner_text()=='10'
+    # Formula display updates to blank when its referenced input is cleared.
+    frame2.locator('[aria-label="Precio unitario (€)"]').fill('')
+    assert frame2.locator('[data-aed-formula="2"]').inner_text()=='—'
     assert not errors,errors
-    print('AED: prompt, rechazo de índices y código, vista interactiva y recalificación docente, ZIP, catálogo, puntuación parcial y reutilización de estructura: OK')
+    print('AED: prompt, validación, ZIP, catálogo, corrección parcial, estructura fija, ordenación accesible y fórmulas dinámicas: OK')
     browser.close()
