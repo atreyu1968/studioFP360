@@ -477,5 +477,5 @@ function wizArchiveModuleInstruments(batchId){
     if(!old){DB.instruments.push({...draft,packageId:uid('pkg')});added++}
    }
   }finally{DB.project=previous}
-  persist();render();notify('Instrumentos archivados: '+projects.length+' ('+added+' nuevos). Ya están disponibles en Evaluación e informes.');
+  persist();go('evaluation');notify('Instrumentos archivados: '+projects.length+' ('+added+' nuevos). Ya están disponibles en Evaluación e informes.');
  }catch(e){notify(e.message)}}
