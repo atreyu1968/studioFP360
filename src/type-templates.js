@@ -181,11 +181,11 @@ function typeTemplateSafe(value,depth=0){
  if(typeof value==='string'){if(value.length>12000)throw Error('Texto demasiado largo.');return true}
  if(Array.isArray(value)){if(value.length>500)throw Error('Lista demasiado extensa.');value.forEach(x=>typeTemplateSafe(x,depth+1));return true}
  if(!value||typeof value!=='object'||Object.getPrototypeOf(value)!==Object.prototype)throw Error('La plantilla solo puede contener datos JSON simples.');
- for(const [k,v] of Object.entries(value)){if(['__proto__','prototype','constructor'].includes(k))throw Error('Clave no permitida: '+k);if(k.length>120)throw Error('Clave demasiado larga.');typeTemplateSafe(v,depth+1)}
+ for(const [k,v] of Object.entries(value)){if(['__proto__','prototype','constructor'].includes(k)||/^(script|html|javascript|on[a-z]+)$/i.test(k))throw Error('Clave no permitida: '+k);if(k.length>120)throw Error('Clave demasiado larga.');typeTemplateSafe(v,depth+1)}
  return true;
 }
 function typeTemplateErrors(t){
- const e=[];if(!t||typeof t!=='object'||Array.isArray(t))return['La plantilla debe ser un objeto JSON.'];
+ const e=[];if(!t||typeof t!=='object'||Array.isArray(t))return['La plantilla debe ser un objeto JSON.'];const allowedKeys=['schemaVersion','kind','id','name','description','type','version','title','prompt','hints','feedback','difficulty','partial','data','editorial'];for(const k of Object.keys(t))if(!allowedKeys.includes(k))e.push('Campo no admitido en una plantilla: '+k);
  if(t.schemaVersion!==TYPE_TEMPLATE_VERSION)e.push('schemaVersion debe ser 1.0.');
  if(t.kind!==TYPE_TEMPLATE_KIND)e.push('kind debe ser aulafp360.type-template.');
  if(!safeId(t.id))e.push('Identificador no válido.');
