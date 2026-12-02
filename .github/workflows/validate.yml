@@ -21,6 +21,10 @@ jobs:
         run: python build.py
       - name: Pruebas JavaScript
         run: node --test tests/*.cjs desktop/*.test.cjs
+      - name: Preparar pruebas de navegador
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
       - name: Pruebas Python
         run: |
           set -e
