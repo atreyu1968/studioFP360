@@ -1,5 +1,11 @@
 // Structured, fictitious source documents. No student answers or teacher solution objects enter the renderer.
 const PRO_DOCS={
+ cheque:{label:'Cheque simulado',area:'Tesorería',formats:['pdf'],fields:[['lugar','Lugar de emisión','text'],['importe','Importe (€)','money'],['concepto','Concepto / referencia','text']],rows:[]},
+ promissory:{label:'Pagaré simulado',area:'Tesorería',formats:['pdf'],fields:[['lugar','Lugar de emisión','text'],['vencimiento','Vencimiento','date'],['importe','Importe (€)','money'],['concepto','Concepto / referencia','text']],rows:[]},
+ bill_of_exchange:{label:'Letra de cambio simulada',area:'Tesorería',formats:['pdf'],fields:[['tomador','Tomador ficticio','text'],['lugar','Lugar de emisión','text'],['vencimiento','Vencimiento','date'],['importe','Importe (€)','money'],['concepto','Concepto / referencia','text']],rows:[]},
+ transfer:{label:'Justificante de transferencia',area:'Tesorería',formats:['pdf'],fields:[['fechaValor','Fecha de valor','date'],['importe','Importe (€)','money'],['concepto','Concepto / referencia','text']],rows:[]},
+ receipt:{label:'Recibo de pago',area:'Tesorería',formats:['pdf'],fields:[['lugar','Lugar de emisión','text'],['importe','Importe (€)','money'],['concepto','Concepto / referencia','text']],rows:[]},
+ remittance:{label:'Remesa de recibos simulada',area:'Tesorería',formats:['pdf','xlsx'],fields:[['concepto','Concepto de la remesa','text']],rows:[['Referencia','text'],['Pagador ficticio','text'],['Vencimiento','date'],['Importe (€)','money']]},
  contract:{label:'Contrato de trabajo · ficha de condiciones',area:'Recursos humanos',formats:['pdf','docx'],fields:[['puesto','Puesto','text'],['inicio','Fecha de inicio','date'],['modalidad','Modalidad indicada en el supuesto','text'],['jornada','Jornada y horario','text'],['salario','Retribución bruta mensual (€)','money'],['duracion','Duración / condiciones','text']],rows:[]},
  payroll:{label:'Nómina · datos de devengo y deducción',area:'Recursos humanos',formats:['pdf','xlsx'],fields:[['periodo','Periodo de liquidación','text'],['puesto','Puesto / categoría ficticia','text'],['base','Salario base (€)','money'],['complementos','Complementos (€)','money'],['ss','Cuota trabajador facilitada (€)','money'],['irpf','Retención facilitada (€)','money']],rows:[]},
  suppliers:{label:'Comparativa de ofertas de proveedores',area:'Logística',formats:['pdf','xlsx'],fields:[['producto','Producto o servicio solicitado','text'],['cantidad','Unidades requeridas','qty'],['criterios','Condiciones de selección (sin resolver)','text']],rows:[['Proveedor ficticio','text'],['Precio unitario (€)','money'],['Descuento (%)','percent'],['Transporte (€)','money'],['Entrega (días)','qty'],['Condiciones de pago','text']]},
@@ -32,6 +38,9 @@ function proDocNormalize(x,kind=null,format=null){
  const fields={};for(const [k,l,type] of t.fields)fields[k]=proDocValue(x.fields[k],type,l);
  if(!Array.isArray(x.rows)||x.rows.length>(t.rows.length?60:0)||t.rows.length&&!x.rows.length)throw Error('Número de líneas del documento no válido (1–60 cuando proceda).');
  const rows=x.rows.map((r,i)=>{if(!Array.isArray(r)||r.length!==t.rows.length)throw Error('Columnas incorrectas en línea '+(i+1));return r.map((v,j)=>proDocValue(v,t.rows[j][1],t.rows[j][0]))});
+ if(['promissory','bill_of_exchange'].includes(x.kind)&&fields.vencimiento<x.date)throw Error('El vencimiento no puede preceder a la emisión.');
+ if(['cheque','promissory','bill_of_exchange','transfer','receipt'].includes(x.kind)&&fields.importe<=0)throw Error('El importe debe ser positivo.');
+ if(x.kind==='remittance'&&(rows.some(r=>r[2]<x.date||r[3]<=0)||new Set(rows.map(r=>r[0])).size!==rows.length))throw Error('Revisa vencimientos, importes y referencias únicas de la remesa.');
  if(x.kind==='bank'&&rows.some(r=>(r[2]>0)===(r[3]>0)))throw Error('Cada movimiento debe tener cargo o abono, no ambos.');
  if(x.kind==='inventory'&&rows.some(r=>r[2]<=0||r[1]==='Salida'&&r[3]!==0))throw Error('Movimiento de almacén no válido.');
  if(x.kind==='inventory'){let balance=fields.inicial;for(const r of rows){balance+=r[1]==='Entrada'?r[2]:-r[2];if(balance<0)throw Error('El movimiento deja existencias negativas.');}}
