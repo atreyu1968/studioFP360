@@ -20,6 +20,7 @@ s=s.replace('__CATALOGUE_SOURCE__',(root/'src/catalogue.js').read_text(encoding=
 s=s.replace('__EDITORIAL_SOURCE__',(root/'src/editorial.js').read_text(encoding='utf-8'),1)
 s=s.replace('__SHARING_SOURCE__',(root/'src/sharing.js').read_text(encoding='utf-8'),1)
 s=s.replace('__SETTINGS_SOURCE__',(root/'src/settings.js').read_text(encoding='utf-8'),1)
+s=s.replace('__AED_FORMULAS_SOURCE__',(root/'src/aed-formulas.js').read_text(encoding='utf-8'),1)
 s=s.replace('__RUBRICS_SOURCE__',(root/'src/rubrics.js').read_text(encoding='utf-8'),1)
 s=s.replace('__UNIT_EVALUATION_SOURCE__',(root/'src/unit-evaluation.js').read_text(encoding='utf-8'),1)
 s=s.replace('__DELIVERY_SOURCE__',(root/'src/delivery.js').read_text(encoding='utf-8'),1)
