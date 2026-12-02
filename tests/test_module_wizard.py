@@ -30,7 +30,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     assert page.evaluate("(k)=>wizModuleSpecs()[1].criteria.includes(k)",first)
     first_field=page.evaluate("wizModuleContext().criteria.find(c=>c.types.includes('fields')).key")
     page.evaluate("""(k)=>{const all=wizModuleAllCriteria();WIZ.unitMode='custom';WIZ.unitCount=2;WIZ.moduleAssignments=[[k],all.filter(x=>x!==k)];wizModuleForm()}""",first_field)
-    page.evaluate("wizModulePrepare()")
+    page.evaluate("importTypeTemplates(aedExampleTemplate());wizModulePrepare()")
     assert page.locator('#wizPrompt').count()==1
     assert 'exactamente 2 unidades' in page.locator('#wizPrompt').input_value()
     proposal=page.evaluate("""()=>{
@@ -41,6 +41,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
           const available=x.criteria.find(c=>c.key===key).types;const type=key===x.specs[0].criteria[0]&&available.includes('fields')?'fields':available[0];
           for(const phase of ['training','assessment','exam'])rows.push({key,phase,type,difficulty:'media',count:1,context:'Supuesto ficticio de prueba'});
         }
+        if(i===0&&rows.length)rows[0].type='aed';
         const n=sp.criteria.length;
         return {title:'Unidad modular '+(i+1),period:String(i===0?1:2),hours:20,criteria:sp.criteria,rows,
           portfolio:{training:n,guided:0,assessment:n},exam:{count:n,minutes:60,penalty:.5},instructions:'Resuelve las operaciones propuestas.'};
@@ -51,6 +52,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     rejected=page.evaluate("(x)=>{try{wizValidateModuleProposal(x,WIZ,wizModuleContext());return false}catch(e){return e.message}}",bad)
     assert 'no respeta los criterios asignados' in rejected,rejected
     page.evaluate("(x)=>{WIZ.raw=JSON.stringify(x);wizParse()}",proposal)
+    page.evaluate("wizModuleSetAEDDesign(0,'aed-conciliacion-visual-1-0');wizModulePreview()")
+    assert page.locator('#modalBody select').filter(has=page.locator('option[value="aed-conciliacion-visual-1-0"]')).input_value()=='aed-conciliacion-visual-1-0'
     assert page.locator('#modalTitle').inner_text()=='Asistente IA · Revisar programación modular'
     assert '4 instrumentos previstos' in page.locator('#modalBody').inner_text()
     page.locator('#wizConfirm').check()
@@ -59,13 +62,16 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     assert page.evaluate("DB.generalDraft.batchTotal===2 && DB.generalDraft.batchIndex===1 && DB.generalQueue.length===1")
     assert page.evaluate("DB.generalDraft.unitId===DB.plans[0].units[0].id && DB.generalQueue[0].unitId===DB.plans[0].units[1].id")
     assert page.evaluate("DB.generalDraft.rows.every(r=>DB.plans[0].units[0].criteria.includes(r.key))")
+    assert page.evaluate("DB.generalDraft.rows.find(r=>r.type==='aed').aedTemplateId==='aed-conciliacion-visual-1-0'")
     assert 'Unidad 1/2' in page.locator('#modalBody').inner_text()
     # La primera unidad usa un único CE con interacción de campos, lo que permite simular la generación y probar el avance automático de la cola.
-    assert page.evaluate("(k)=>genDraft().rows.length===3 && genDraft().rows.every(r=>r.key===k && r.type==='fields')",first_field),page.evaluate("genDraft().rows.map(r=>({key:r.key,type:r.type,phase:r.phase}))")
+    assert page.evaluate("(k)=>genDraft().rows.length===3 && genDraft().rows.filter(r=>r.key===k).length===3 && genDraft().rows.some(r=>r.type==='aed'&&r.aedTemplateId==='aed-conciliacion-visual-1-0')",first_field),page.evaluate("genDraft().rows.map(r=>({key:r.key,type:r.type,phase:r.phase}))")
     page.evaluate("""()=>{
       let d=genDraft(),i=0;
       for(const r of d.rows){
-        const q={title:'Actividad modular '+(++i),prompt:'Introduce el resultado de '+i+' + 1.',hints:r.phase==='exam'?[]:['Suma una unidad'],feedback:'Resultado '+(i+1),data:{fields:[{label:'Resultado',kind:'number',correct:i+1,tolerance:0}]},documents:[],editorial:{justification:'Practicar el criterio',objectives:'Aplicar el criterio',methodology:'Resolución individual',bibliography:'Supuesto ficticio',instructions:'Introduce el resultado',thirdParty:[]}};
+        let data=r.type==='aed'?clone(aedTemplateFor(r.aedTemplateId).data):{fields:[{label:'Resultado',kind:'number',correct:i+1,tolerance:0}]};
+        const q={title:'Actividad modular '+(++i),prompt:'Resuelve el supuesto modular '+i+'.',hints:r.phase==='exam'?[]:['Revisa los datos'],feedback:'Solución razonada '+i,partial:true,data,documents:[],editorial:{justification:'Practicar el criterio',objectives:'Aplicar el criterio',methodology:'Resolución individual',bibliography:'Supuesto ficticio',instructions:'Resuelve el ejercicio',thirdParty:[]}};
+        if(r.type==='aed'){const bad=clone(q);bad.data.fields[0].label='Estructura alterada';const rejected=genReceive(d,r.id,JSON.stringify({items:[bad]}),1);if(rejected.accepted!==0||!rejected.errors.some(x=>x.includes('estructura del diseño AED')))throw Error('No se rechazó la alteración del diseño AED.');}
         const out=genReceive(d,r.id,JSON.stringify({items:[q]}),1);
         if(out.accepted!==1||out.errors.length)throw Error(out.errors.join('; '));
         r.items[0].approved=true;
@@ -76,5 +82,5 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     page.wait_for_function("(DB.generalSets||[]).length===1 && DB.generalDraft?.batchIndex===2 && (DB.generalQueue||[]).length===0")
     assert page.evaluate("DB.generalSets[0].batchIndex===1 && DB.generalDraft.unitId===DB.plans[0].units[1].id")
     assert not errors,errors
-    print('Programación modular: una unidad por RA, distribución personalizada, criterios repetidos entre unidades, validación de cobertura y cola independiente por unidad: OK')
+    print('Programación modular: distribución, selección AED por unidad, estructura protegida en generación, cobertura y cola independiente: OK')
     browser.close()
