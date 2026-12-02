@@ -59,6 +59,8 @@ try {
   if (-not $p.WaitForExit(30000)) { Stop-Process -Id $p.Id -Force; throw 'El lanzador portable no finalizó' }
   $data | Add-Member -NotePropertyName 'auditPortableMarker' -NotePropertyValue 'preservado' -Force
   $data | ConvertTo-Json -Depth 100 -Compress | Set-Content -LiteralPath $workspace -Encoding utf8NoBOM
+  # A previous backup is not evidence that the new executable reopened and saved.
+  Remove-Item -LiteralPath ($workspace + '.bak') -ErrorAction SilentlyContinue
   $p = Start-Process -FilePath $portableExe -ArgumentList $launchArgs -PassThru
   $until = (Get-Date).AddSeconds(90)
   do {
@@ -67,6 +69,8 @@ try {
     $bak = Test-Path ($workspace + '.bak')
   } until ($bak -or (Get-Date) -gt $until)
   if (-not $bak) { throw 'El portable no confirmó el segundo guardado' }
+  $backup = Get-Content -Raw -LiteralPath ($workspace + '.bak') | ConvertFrom-Json
+  if ($backup.auditPortableMarker -ne 'preservado') { throw 'La copia nueva no conserva el estado anterior' }
   $after = Wait-Workspace $workspace
   if ($after.auditPortableMarker -ne 'preservado') { throw 'El portable perdió el estado previo' }
   Stop-Studio $portableProfile
