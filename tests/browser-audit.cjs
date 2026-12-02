@@ -89,6 +89,26 @@ const assert=require('node:assert/strict');
   assert.ok(Math.abs(assessment.after.rr[0].grade-8.5)<1e-8);
   assert.equal(assessment.unchanged,true);
   assert.equal(assessment.duplicate,'duplicado');
+  // A modified grade or a modified history must never replace a genuine report.
+  const tamper=await page.evaluate(({report,id})=>{
+   const rejects=x=>{try{verifyReport(x);return false}catch{return true}};
+   const score=clone(report);score.entries[0][id].score=.99;
+   const history=clone(report);history.entries[0][id].history[0].reasoning='Respuesta alterada';
+   const summary=clone(report);summary.summary.grade=10;
+   const foreign=clone(report);foreign.packageId='unknown-instrument-test';
+   return [rejects(score),rejects(history),rejects(summary),rejects(foreign)];
+  },{report,id:mixed.id});
+  assert.deepEqual(tamper,[true,true,true,true]);
+  // Persist the completed student session and recover its original evidence.
+  await student.reload();
+  await student.waitForFunction(()=>typeof S!=='undefined'&&S?.completed===true);
+  assert.equal(await student.evaluate(()=>S.reportId),report.reportId);
+  assert.equal(await student.evaluate(id=>S.entries[0][id].answer.reasoning,mixed.id),report.entries[0][mixed.id].answer.reasoning);
+  const reopened=student.waitForEvent('download');
+  await student.evaluate(()=>reportJSON());
+  const recovered=JSON.parse(require('node:fs').readFileSync(await (await reopened).path(),'utf8'));
+  assert.deepEqual(recovered,report);
+  console.log('E2E: cuatro manipulaciones rechazadas y entrega recuperada tras recarga.');
   await student.close();
   console.log('E2E: entrega mixta, rúbrica, nota 8.50, evidencia intacta y duplicado rechazado.');
   assert.deepEqual(errors,[]);
