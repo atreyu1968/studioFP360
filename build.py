@@ -5,6 +5,10 @@ import json, re, subprocess, tempfile, shutil
 root=Path(__file__).resolve().parent
 r=(root/'src/runtime.html').read_text(encoding='utf-8')
 s=(root/'src/studio.template.html').read_text(encoding='utf-8')
+version=json.loads((root/'package.json').read_text(encoding='utf-8'))['version']
+if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?',version):
+    raise ValueError('Versión de Studio inválida')
+s=s.replace('__STUDIO_VERSION__',version)
 demo=json.loads((root/'src/demo.json').read_text(encoding='utf-8'))
 def js(v):
     return json.dumps(v,ensure_ascii=False).replace('<','\\u003c').replace('\u2028','\\u2028').replace('\u2029','\\u2029')
