@@ -182,3 +182,19 @@ async function proDossierSave(fromEditor=false){
   persist();if(fromEditor)editor();else{$('modal').close();render()}notify(docs.length+' documentos generados'+(fromEditor?' y vinculados al borrador de actividad':' e incorporados a la biblioteca')+'.');
  }catch(e){notify(e.message)}finally{proDossierBusy=false}
 }
+
+// Purchase and settlement sequence; movement-only balance, no opening balances.
+function proDossierAccounting(d){
+ const t=d.teacherTotals, cents=v=>Math.round(v*100),base=cents(t.base),tax=cents(t.tax),total=cents(t.total);
+ if(![base,tax,total].every(Number.isSafeInteger)||base<=0||tax<0||base+tax!==total)throw Error('Totales contables incoherentes.');
+ const invoice=d.documents.find(x=>x.kind==='invoice'),payment=d.documents.find(x=>x.kind==='transfer');
+ if(!invoice||!payment||cents(payment.fields.importe)!==total)throw Error('Documentos contables incoherentes.');
+ const purchase=[['600',base,0],['4727',tax,0],['400',0,total]].filter(r=>r[1]||r[2]);
+ const settlement=[['400',total,0],['572',0,total]];
+ const steps=[{title:'Compra de mercaderías a crédito',date:invoice.date,documentKinds:['invoice'],lines:purchase},{title:'Pago al proveedor por transferencia',date:payment.date,documentKinds:['transfer','bank'],lines:settlement}];
+ const balances=new Map();
+ for(const step of steps){if(step.lines.reduce((a,r)=>a+r[1]-r[2],0)!==0)throw Error('Asiento descuadrado.');for(const [code,debit,credit] of step.lines){const b=balances.get(code)||{debit:0,credit:0};b.debit+=debit;b.credit+=credit;balances.set(code,b)}}
+ const ledger=[...balances].sort(([a],[b])=>a.localeCompare(b)).map(([account,b])=>({account,debit:b.debit,credit:b.credit,debitBalance:Math.max(0,b.debit-b.credit),creditBalance:Math.max(0,b.credit-b.debit)}));
+ const totals=ledger.reduce((a,b)=>({debit:a.debit+b.debit,credit:a.credit+b.credit,debitBalance:a.debitBalance+b.debitBalance,creditBalance:a.creditBalance+b.creditBalance}),{debit:0,credit:0,debitBalance:0,creditBalance:0});
+ return {steps,ledger,totals,scope:'Movimientos de la operación; no incluye saldos iniciales ni representa un balance completo de empresa.'}
+}
