@@ -1,0 +1,33 @@
+name: Validación Studio
+on:
+  push:
+    branches: [main, 'mejora/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compilar HTML
+        run: python build.py
+      - name: Pruebas JavaScript
+        run: node --test tests/*.cjs desktop/*.test.cjs
+      - name: Pruebas Python
+        run: |
+          set -e
+          for test in tests/test_*.py; do python "$test"; done
+      - name: Conservar HTML validado
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-validado
+          path: index.html
+          if-no-files-found: error
