@@ -229,7 +229,7 @@ function proDossierCurriculumHTML(planId='',unitId=''){
  const plans=DB.plans.filter(p=>planValid(p)&&p.curriculum.catalogId&&['0441','0654','0650'].includes(p.moduleCode)),p=plans.find(x=>x.id===planId)||plans[0],u=p?.units.find(x=>x.id===unitId)||p?.units[0];
  if(!p||!u)return '<p>Se requiere una programación contable validada y una unidad con criterios.</p>';
  const opt=(v,l,selected)=>'<option value="'+esc(v)+'" '+(selected?'selected':'')+'>'+esc(l)+'</option>';
- return '<label class="pick"><input type="checkbox" id="dossier-create-activities"> Crear expediente de actividades además de documentos</label><label>Programación<select id="dossier-plan" onchange="proDossierRefresh(this.value)">'+plans.map(x=>opt(x.id,x.moduleName+' · '+x.group,x.id===p.id)).join('')+'</select></label><label>Unidad<select id="dossier-unit" onchange="proDossierRefresh('+js(p.id)+',this.value)">'+p.units.map(x=>opt(x.id,x.title,x.id===u.id)).join('')+'</select></label><label>Autoría<input id="dossier-author" value="'+esc(SETTINGS.teacherName||'')+'"></label><label>Dificultad<select id="dossier-difficulty">'+['baja','media','alta'].map(x=>opt(x,x,x==='media')).join('')+'</select></label>'+[['purchase','journal','Compra'],['payment','journal','Pago'],['ledger','ledger','Libro mayor'],['trial_balance','trial_balance','Balance de comprobación']].map(([key,type,title])=>{const compatible=cycleCompatible(p,u,type);return '<div class="step"><label class="pick"><input type="checkbox" data-dossier-step="'+key+'" '+(compatible.length?'checked':'disabled')+'>'+title+'</label><label>RA / CE<select id="dossier-ce-'+key+'"><option value="">Seleccionar…</option>'+compatible.map(k=>opt(k,k,false)).join('')+'</select></label></div>'}).join('')+'<p class="muted">En este modo se adjuntan únicamente los justificantes necesarios a cada actividad. La selección de documentos de arriba se utiliza solo en el modo documental.</p><div id="dossier-count"></div>'
+ return '<label class="pick"><input type="checkbox" id="dossier-create-activities"> Crear expediente de actividades además de documentos</label><label>Programación<select id="dossier-plan" onchange="proDossierRefresh(this.value)">'+plans.map(x=>opt(x.id,x.moduleName+' · '+x.group,x.id===p.id)).join('')+'</select></label><label>Unidad<select id="dossier-unit" onchange="proDossierRefresh('+js(p.id)+',this.value)">'+p.units.map(x=>opt(x.id,x.title,x.id===u.id)).join('')+'</select></label><label>Autoría<input id="dossier-author" value="'+esc(SETTINGS.teacherName||'')+'"></label><label>Dificultad<select id="dossier-difficulty">'+['baja','media','alta'].map(x=>opt(x,x,x==='media')).join('')+'</select></label>'+[['purchase','journal','Compra'],['payment','journal','Pago'],['ledger','ledger','Libro mayor'],['trial_balance','trial_balance','Balance de comprobación']].map(([key,type,title])=>{const compatible=cycleCompatible(p,u,type);return '<div class="step"><label class="pick"><input type="checkbox" data-dossier-step="'+key+'" '+(compatible.length?'checked':'disabled')+'>'+title+'</label><label>RA / CE<select id="dossier-ce-'+key+'"><option value="">Seleccionar…</option>'+compatible.map(k=>opt(k,k,false)).join('')+'</select></label></div>'}).join('')+'<p class="muted">En este modo se adjuntan únicamente los justificantes necesarios a cada actividad. La selección de documentos de arriba se utiliza solo en el modo documental.</p><h3>Generación por lotes</h3><div class="grid"><label>Entrenamiento (expedientes)<input id="dossier-training" type="number" min="0" max="25" step="1" value="1"></label><label>Práctica guiada (expedientes)<input id="dossier-guided" type="number" min="0" max="25" step="1" value="0"></label><label>Portafolio evaluable (expedientes)<input id="dossier-assessment" type="number" min="0" max="25" step="1" value="0"></label><label>Prueba objetiva (expedientes)<input id="dossier-exam" type="number" min="0" max="25" step="1" value="0"></label></div><p class="muted">Cada expediente contiene las actividades marcadas. Máximo 25 expedientes por lote. Las variantes modifican cantidades y precios; se rechazan soluciones repetidas. La generación por fases no crea todavía instrumentos.</p>'
 }
 function proDossierRefresh(planId,unitId=''){const el=$('dossier-accounting');el.innerHTML=proDossierCurriculumHTML(planId,unitId);if($('dossier-create-activities'))$('dossier-create-activities').checked=true}
 async function proDossierCommitActivities(d){
@@ -238,14 +238,52 @@ async function proDossierCommitActivities(d){
  const revision=p.revision,author=$('dossier-author').value.trim(),difficulty=$('dossier-difficulty').value;
  const selected=[...document.querySelectorAll('[data-dossier-step]:checked')].map(e=>e.dataset.dossierStep),steps=proDossierSteps(d,selected),criteria={};
  for(const step of steps){const ce=$('dossier-ce-'+step.key).value;if(!cycleCompatible(p,u,step.type).includes(ce))throw Error('Selecciona RA/CE para '+step.title);criteria[step.title]=ce;criteria[step.type]=ce}
- const id=uid('exp'),result=proDossierActivities(d,p,u,author,criteria,id,selected,difficulty);
- if(DB.items.some(q=>q.caseTitle===result.activities[0].caseTitle))throw Error('La referencia de expediente ya existe.');
- const kinds=new Set(result.steps.flatMap(x=>x.documentKinds)),models=d.documents.filter(x=>kinds.has(x.kind)),docs=[];
- for(const m of models)docs.push({kind:m.kind,doc:await proDocRender(m)});
+
+ const phases=['training','guided','assessment','exam'],counts=Object.fromEntries(phases.map(k=>[k,$('dossier-'+k).value.trim()===''?NaN:Number($('dossier-'+k).value)]));
+ const batch=proDossierBatch(d,counts,selected,difficulty,new Set(DB.items.filter(q=>q.moduleCode===p.moduleCode&&['journal','ledger','trial_balance'].includes(q.type)).map(proDossierFingerprint)));
+ const all=[],documents=[],seen=new Set(DB.items.map(q=>q.id)),docSeen=new Set(DB.documents.map(x=>x.id)),titles=new Set(DB.items.map(q=>q.caseTitle).filter(Boolean));
+ for(const b of batch){
+  const id=uid('exp'),result=proDossierActivities(b.dossier,p,u,author,criteria,id,selected,difficulty);
+  if(titles.has(result.activities[0].caseTitle))throw Error('La referencia de expediente ya existe.');
+  titles.add(result.activities[0].caseTitle);
+  const kinds=new Set(result.steps.flatMap(x=>x.documentKinds)),models=b.dossier.documents.filter(x=>kinds.has(x.kind)),byKind=new Map();
+  for(const m of models){const doc=await proDocRender(m);if(docSeen.has(doc.id))throw Error('Identificador documental duplicado.');docSeen.add(doc.id);documents.push(doc);byKind.set(m.kind,doc.id)}
+  for(let i=0;i<result.activities.length;i++){
+   const q=result.activities[i];q.documents=result.steps[i].documentKinds.map(k=>byKind.get(k)).filter(Boolean);q.generationPhase=b.phase;q.dossierPlanId=p.id;q.dossierUnitId=u.id;
+   if(['training','guided'].includes(b.phase))q.hints=['Identifica las cuentas y distingue cargos y abonos.'];
+   const errors=[...validate(q),...catalogueResourceErrors(q)];if(errors.length)throw Error(q.title+': '+errors.join('; '));
+   if(seen.has(q.id))throw Error('Identificador de actividad duplicado.');seen.add(q.id);all.push(q)
+  }
+  if(caseErrors({id,items:result.activities}).length)throw Error('Expediente no válido.');
+ }
  if(planFor(p.id)?.revision!==revision)throw Error('La programación cambió durante la generación.');
- const byKind=new Map(docs.map(x=>[x.kind,x.doc.id]));
- for(let i=0;i<result.activities.length;i++){const q=result.activities[i];q.documents=result.steps[i].documentKinds.map(k=>byKind.get(k)).filter(Boolean);const errors=[...validate(q),...catalogueResourceErrors(q)];if(errors.length)throw Error(q.title+': '+errors.join('; '))}
- if(caseErrors({id,items:result.activities}).length)throw Error('Expediente no válido.');
- if(result.activities.some(q=>DB.items.some(x=>x.id===q.id||x.caseTitle===q.caseTitle))||docs.some(x=>DB.documents.some(y=>y.id===x.doc.id)))throw Error('Conflicto de identificadores.');
- DB.items.push(...result.activities);DB.documents.push(...docs.map(x=>x.doc));persist();$('modal').close();go('cases');notify(result.activities.length+' actividades y '+docs.length+' documentos incorporados. Revisa las declaraciones editoriales.');
+ const trained=new Set(all.filter(q=>['training','guided'].includes(q.generationPhase)).map(q=>q.ra+' · '+q.ce));
+ for(const q of all.filter(q=>['assessment','exam'].includes(q.generationPhase)))if(!trained.has(q.ra+' · '+q.ce))throw Error('Falta entrenamiento en el lote para '+q.ra+' · '+q.ce);
+ if(all.some(q=>DB.items.some(x=>x.id===q.id||x.caseTitle===q.caseTitle))||documents.some(x=>DB.documents.some(y=>y.id===x.id)))throw Error('Conflicto de identificadores.');
+ DB.items.push(...all);DB.documents.push(...documents);persist();$('modal').close();go('cases');notify(batch.length+' expedientes, '+all.length+' actividades y '+documents.length+' documentos incorporados. Revisa las declaraciones editoriales.');
+}
+function proDossierFingerprint(q){
+ const cents=n=>Math.round(n*100);
+ if(q.type==='journal')return JSON.stringify(['journal',(q.data?.accepted?.[0]||[]).map(r=>[r[0],cents(r[1]),cents(r[2])]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+ return JSON.stringify([q.type,(q.data?.fields||[]).map(f=>[f.label,cents(f.correct)]).sort((a,b)=>a[0].localeCompare(b[0]))])
+}
+function proDossierBatch(template,counts,selected,difficulty,previous=new Set()){
+ const phases=['training','guided','assessment','exam'],total=phases.reduce((n,k)=>n+counts[k],0);
+ if(!phases.every(k=>Number.isInteger(counts[k])&&counts[k]>=0&&counts[k]<=25)||total<1||total>25)throw Error('Selecciona de 1 a 25 expedientes por lote.');
+ if(counts.assessment+counts.exam>0&&counts.training+counts.guided===0)throw Error('Incluye expedientes de entrenamiento o práctica guiada en el lote evaluable.');
+ if(!['baja','media','alta'].includes(difficulty))throw Error('Dificultad inválida.');
+ const invoice=template.documents.find(x=>x.kind==='invoice'),order=template.documents.find(x=>x.kind==='order'),payment=template.documents.find(x=>x.kind==='transfer');
+ const seen=new Set(previous),batch=[];let serial=0;
+ for(const phase of phases)for(let i=0;i<counts[phase];i++){
+  let found=false;
+  for(let attempt=0;attempt<250;attempt++){
+   const n=serial++,suffix='-'+String(n+1).padStart(3,'0'),ref=total===1&&n===0?template.reference:template.reference.slice(0,24-suffix.length)+suffix;
+   const d=n===0&&total===1?template:proCommercialDossier({reference:ref,seller:invoice.issuer,buyer:invoice.recipient,date:order.date,delivery:invoice.date,payment:payment.date,igic:invoice.fields.igic,items:invoice.rows.map((r,j)=>({name:r[0],quantity:r[1]+(n+1)*(difficulty==='alta'?3:1)+j,price:Math.round((r[2]+(n+1)*(j+1)*.17)*100)/100,discount:r[3]}))});
+   const steps=proDossierSteps(d,selected),keys=steps.map(s=>proDossierFingerprint({type:s.type,data:s.type==='journal'?{accepted:[s.lines.map(([a,b,c])=>[a,b/100,c/100])]}:{fields:s.fields}}));
+   if(keys.some(k=>seen.has(k))||new Set(keys).size!==keys.length)continue;
+   keys.forEach(k=>seen.add(k));batch.push({phase,dossier:d});found=true;break
+  }
+  if(!found)throw Error('No se pudo generar una variante sin soluciones repetidas. Cambia los datos iniciales.')
+ }
+ return batch
 }
