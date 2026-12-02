@@ -145,7 +145,7 @@ function proCommercialDossier(raw){
   make('order','PED',date,{entrega:delivery,pago:'Transferencia el '+payment},items.map(r=>[r.code,r.name,r.quantity,r.price]),buyer,seller),
   make('delivery','ALB',delivery,{pedido:ref+'-PED',incidencias:'Sin incidencias'},items.map(r=>[r.code,r.name,r.quantity,r.quantity])),
   make('invoice','FAC',delivery,{pago:'Transferencia el '+payment,igic:rate},lines),
-  make('transfer','TRA',payment,{fechaValor:payment,importe:total/100,concepto:'Pago '+ref+'-FAC'},buyer,seller),
+  make('transfer','TRA',payment,{fechaValor:payment,importe:total/100,concepto:'Pago '+ref+'-FAC'},[],buyer,seller),
   make('bank','EXT',payment,{periodo:payment.slice(0,7),saldo:total/100},[[payment,'Transferencia '+ref+'-FAC',total/100,0]],'Entidad bancaria ficticia',buyer)
  ];
  return {version:1,reference:ref,documents,teacherTotals:{gross:items.reduce((a,r)=>a+r.gross,0)/100,base:base/100,tax:tax/100,total:total/100}}
