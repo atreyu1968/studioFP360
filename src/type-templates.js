@@ -233,7 +233,7 @@ function typeTemplateApply(id){
 function typeTemplateEditorControls(q){
  if(!q.type)return'<p class="muted">Selecciona primero el tipo de actividad para ver sus plantillas importadas.</p>';
  const templates=(DB.typeTemplates||[]).filter(t=>t.type===q.type);if(!templates.length)return'<p class="muted">No hay plantillas importadas de este tipo. Puedes incorporarlas en Plantillas y ejemplos.</p>';
- return'<div class="notice"><b>Plantillas importadas · '+esc(TYPES[q.type])+'</b><div class="row"><select id="typeTemplateChoice">'+templates.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+' · v'+esc(t.version)+'</option>').join('')+'</select><button onclick="typeTemplateApply($(\\'typeTemplateChoice\\').value)">Aplicar plantilla</button></div></div>';
+ return'<div class="notice"><b>Plantillas importadas · '+esc(TYPES[q.type])+'</b><div class="row"><select id="typeTemplateChoice">'+templates.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+' · v'+esc(t.version)+'</option>').join('')+'</select><button onclick="typeTemplateApply($(\'typeTemplateChoice\').value)">Aplicar plantilla</button></div></div>';
 }
 function typeExamplePackage(type){
  const q=typeExampleActivity(type),p={...clone(BASE.project),coverageVersion:0,stageCoverageVersion:0,curriculum:null,planning:null,primaryRAs:[],kind:'portfolio',title:'Ejemplo · '+q.title,moduleCode:q.moduleCode,moduleName:q.moduleName,stages:[{...newStage('assessment'),pool:[q.id],count:1,hints:true,showSolutions:true}]};
