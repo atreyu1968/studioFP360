@@ -80,6 +80,25 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         pack=json.loads(z.read('studio-package.json'))
         assert len(pack['items'])==300 and len(pack['instruments'])==2
         assert pack['plan']['group']=='PLANTILLA'
+    # A different teacher imports the whole unit into a fresh browser context.
+    dest=browser.new_context(viewport={'width':1280,'height':720})
+    q=dest.new_page()
+    q.on('pageerror',lambda e: errors.append(str(e)))
+    q.on('dialog',lambda d:d.accept())
+    q.goto(f.as_uri())
+    assert q.evaluate('DB.items.length')==0
+    q.locator('#teachingZip').set_input_files(str(out/'unidad-docente-DEMO.zip'))
+    q.wait_for_function("!!sharePending")
+    q.locator('#shareGroup').fill('DEMO-IMPORTADO')
+    q.locator('#shareYear').fill('2026-2027')
+    q.evaluate('commitTeachingImport()')
+    q.wait_for_function("DB.plans.some(p=>p.group==='DEMO-IMPORTADO')")
+    restored=q.evaluate("""()=>{const p=DB.plans.find(p=>p.group==='DEMO-IMPORTADO');return {items:DB.items.length,documents:DB.documents.length,instruments:DB.instruments.filter(z=>z.planning.planId===p.id).map(z=>({kind:z.kind,count:z.stages.reduce((n,s)=>n+s.count,0),group:z.planning.group,valid:!validateProject(z,z.items,z.documents).err.length})),reports:DB.reports.length}}""")
+    assert restored['items']==300 and restored['documents']==summary['docs'] and restored['reports']==0,restored
+    assert len(restored['instruments'])==2 and all(z['count']==100 and z['group']=='DEMO-IMPORTADO' and z['valid'] for z in restored['instruments']),restored
+    (out/'importacion-unidad.json').write_text(json.dumps(restored,ensure_ascii=False,indent=2))
+    dest.close()
+
     (out/'resumen.json').write_text(json.dumps({'meta':meta,'validation':summary,'portfolio':100,'exam':100,'review':'Pendiente de revisión humana; autoría y licencia no certificadas. HTML no supervisado, solo prueba local.'},ensure_ascii=False,indent=2))
     (out/'LEEME.txt').write_text('Material ficticio de demostración generado por Studio. No distribuir para evaluación real sin revisar criterios, soluciones, documentos y autoría; configurar PIN propio y exportar nuevamente desde Studio. ZIP docente contiene soluciones. HTML de demostración no supervisado.')
     assert not errors,errors
