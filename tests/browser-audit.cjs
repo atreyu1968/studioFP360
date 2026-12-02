@@ -292,6 +292,26 @@ const assert=require('node:assert/strict');
   },ceAudit);
   assert.deepEqual(complete.pool,['audit-ce-train-a','audit-ce-train-b']);assert.equal(complete.count,2);assert.equal(complete.duplicateBlocked,true);assert.deepEqual(complete.err,[]);assert.deepEqual(complete.valid,[]);
   console.log('E2E constructor: cobertura por fase completada con revisión docente, duplicados y preguntas de examen excluidos.');
+  // Prepare all instruments of a plan without replacing the active constructor.
+  const batchAudit=await page.evaluate(()=>{
+   const p=planFor('audit-ce-plan'),u=p.units[0];
+   const reviewed=q=>{q.author='Docente ficticio';q.editorial={...editorialDefaults(),originality:true,licenseAccepted:true,revisionAccepted:true,justification:'Justificación ficticia',objectives:'Objetivos ficticios',methodology:'Metodología ficticia',bibliography:'Fuente ficticia',instructions:'Instrucciones ficticias'};return q};
+   const examA=reviewed({...clone(item('audit-ce-exam-b')),id:'audit-ce-exam-a',ce:'CEa',title:'Examen A',prompt:'Pregunta de examen A'});
+   DB.items.push(examA);
+   const ids=['audit-ce-train-a','audit-ce-train-b','audit-ce-assess-a','audit-ce-assess-b','audit-ce-exam-a','audit-ce-exam-b'];ids.forEach(id=>reviewed(item(id)));
+   p.units.push({id:'audit-ce-pending',title:'Unidad sin banco',period:'2',hours:10,criteria:['RA1 · CEa']});p.revision++;
+   const set={id:'audit-ce-batch-set',planId:p.id,unitId:u.id,title:u.title,moduleCode:p.moduleCode,author:'Docente ficticio',rows:ids.map(id=>({phase:item(id).generationPhase,ids:[id],count:1})),wizard:{selection:{training:2,guided:0,assessment:2,exam:2},penalty:.25,minutes:20,instructions:'Instrucciones ficticias'}};
+   DB.generalSets=(DB.generalSets||[]).concat(set);
+   const rows=planBatchRows(p.id);
+   const original=JSON.stringify(DB.project),archive=DB.instruments.length;
+   let refused=false;try{planBatchArchive(p.id,[{unitId:u.id,kind:'portfolio'},{unitId:'audit-ce-pending',kind:'exam'}])}catch{refused=true}
+   const unchanged=DB.instruments.length===archive;
+   const result=planBatchArchive(p.id,[{unitId:u.id,kind:'portfolio'},{unitId:u.id,kind:'exam'}]);
+   const again=planBatchRows(p.id);
+   return {ready:rows.filter(r=>r.ready).length,pending:rows.filter(r=>!r.ready).length,refused,unchanged,sameConstructor:original===JSON.stringify(DB.project),archived:DB.instruments.length-archive,counts:result.packs.map(p=>p.stages.reduce((n,s)=>n+s.count,0)),valid:result.packs.every(p=>!validateProject(p,p.items,p.documents).err.length),zip:result.blob.size>0,again:again.filter(r=>r.ready).length};
+  });
+  assert.deepEqual(batchAudit,{ready:2,pending:2,refused:true,unchanged:true,sameConstructor:true,archived:2,counts:[4,2],valid:true,zip:true,again:0});
+  console.log('E2E programación: dos instrumentos archivados, unidad incompleta bloqueada, constructor intacto y reejecución sin duplicados.');
   assert.deepEqual(errors,[]);
   console.log('Pruebas de navegador superadas.');
  }finally{await page.screenshot({path:'browser-audit.png',fullPage:true}).catch(()=>{});await browser.close()}
