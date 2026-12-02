@@ -308,6 +308,8 @@ function wizModuleContext(){
  const assigned=new Set(specs.flatMap(x=>x.criteria)),missing=all.filter(k=>!assigned.has(k));if(missing.length)throw Error('Asigna todos los criterios del módulo. Faltan: '+missing.join(', '));
  const counts={};for(const k of Object.keys(GEN_PHASES)){if(w.counts[k]!==''){const n=Number(w.counts[k]);if(!Number.isInteger(n)||n<0||n>GEN_MAX)throw Error('Cantidad no válida: '+GEN_PHASES[k]);counts[k]=n}}
  if(Object.values(counts).reduce((a,b)=>a+b,0)>GEN_MAX)throw Error('El máximo por unidad es de 500 actividades sumando todas las fases.');
+ const minCE=Math.max(...specs.map(x=>x.criteria.length));
+ for(const k of ['training','guided','assessment','exam'])if(counts[k]!==undefined&&counts[k]>0&&counts[k]<minCE)throw Error('El banco de '+GEN_PHASES[k]+' debe contener al menos '+minCE+' actividades por unidad para cubrir todos sus criterios.');
  return {m,c,criteria,specs,counts};
 }
 
