@@ -27,6 +27,11 @@ with sync_playwright() as pw:
         p.evaluate('openEditor()')
         assert p.locator('#modal').bounding_box()['height']<=h
         p.locator('#modal > .row button').click()
+        assert not p.locator('#modal').is_visible()
+        with p.expect_file_chooser():
+            p.get_by_role('button',name='Abrir proyecto',exact=True).click()
+        with p.expect_file_chooser():
+            p.get_by_role('button',name='⇧ Importar JSON',exact=True).click()
         q=c.new_page()
         q.on('pageerror',lambda e: errors.append(str(e)))
         q.on('dialog',lambda d:d.accept())
@@ -39,13 +44,17 @@ with sync_playwright() as pw:
         q.locator('#studentNavToggle').click()
         assert not q.locator('.layout aside').is_visible()
         assert q.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
+        actions=q.locator('.activity-actions')
+        assert actions.evaluate("e=>getComputedStyle(e).position")== 'sticky'
+        actions.scroll_into_view_if_needed()
+        assert actions.bounding_box()['y']+actions.bounding_box()['height']<=h+1
         q.locator('#calcBtn').click()
         calc=q.locator('#calculator').bounding_box()
         assert calc['x']>=0 and calc['y']>=0 and calc['x']+calc['width']<=w+1 and calc['y']+calc['height']<=h+1
         q.screenshot(path=str(out/f'alumnado-{w}x{h}.png'))
         q.locator('#studentNavToggle').click()
         assert q.locator('.layout aside').is_visible()
-        assert not errors,errors
+        assert not errors,(w,h,errors)
         c.close()
     browser.close()
     print('Studio y alumnado: cuatro resoluciones lógicas, menú contraíble, ventanas y calculadora: OK')
