@@ -1,0 +1,13 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const {aedResolve,aedValidate}=require('../src/aed-formulas.js');
+const n=(correct,formula)=>({kind:'number',correct,...(formula===undefined?{}:{formula})});
+const op=(op,...args)=>({op,args});const ref=field=>({field});
+test('IGIC y total encadenado',()=>assert.deepEqual(aedResolve([n(100),n(7,op('round',op('mul',ref(0),.07),2)),n(107,op('add',ref(0),ref(1)))]),[100,7,107]));
+test('referencia posterior',()=>assert.deepEqual(aedResolve([n(4,op('mul',ref(1),2)),n(2)]),[4,2]));
+test('ciclo',()=>assert.throws(()=>aedResolve([n(0,ref(1)),n(0,ref(0))]),/circular/));
+test('división por cero',()=>assert.throws(()=>aedResolve([n(0,op('div',1,0))]),/cero/));
+test('operador desconocido',()=>assert.throws(()=>aedResolve([n(0,op('eval',1,2))]),/permitido/));
+test('referencia inválida',()=>assert.throws(()=>aedResolve([n(0,ref(4))]),/Referencia/));
+test('solución incoherente',()=>assert.equal(aedValidate({type:'fields',data:{fields:[n(3,op('add',1,1))]}}).length,1));
+test('legado',()=>assert.deepEqual(aedValidate({type:'fields',data:{fields:[n(3)]}}),[]));
+test('límite numérico',()=>assert.throws(()=>aedResolve([n(0,op('mul',1e12,2))]),/rango/));
+test('redondeo negativo',()=>assert.deepEqual(aedResolve([n(-1.24,op('round',-1.235,2))]),[-1.24]));
