@@ -9,7 +9,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
     f=Path(tmp)/'studio.html';shutil.copyfile(root/'index.html',f);page.goto(f.as_uri())
-    page.get_by_role('button',name='Crear módulo completo con IA',exact=True).click()
+    page.get_by_role('button',name='Crear módulo completo con IA',exact=False).click()
     page.evaluate("""()=>{
       const m=ADG.find(x=>x.moduleCode==='0441');
       if(!m)throw Error('No se encuentra el módulo de prueba');
