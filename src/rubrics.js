@@ -172,3 +172,13 @@ function rubricBatchSaved(c){
 }
 
 $('modal').addEventListener('close',()=>{if(rubricBatch.running)rubricBatch.stop=true});
+
+// Mixed assessment editor; independent from ordinary open-response configuration.
+function aedMixedEditor(q){
+ if(!Array.isArray(q.data?.fields)||['xlsx_submission','docx_submission'].includes(q.type))return '';
+ const m=q.data.mixed;
+ if(!m)return '<div class="notice"><b>Corrección mixta AED 1.5</b><p>Añade una pregunta de razonamiento con rúbrica independiente.</p><button onclick="aedMixedEnable()">Añadir razonamiento</button></div>';
+ return '<div class="step"><div class="row spread"><h3>Corrección mixta AED 1.5</h3><button onclick="aedMixedDisable()">Retirar razonamiento</button></div><label>Peso automático (%)<input type="number" min="1" max="99" step="1" value="'+esc(m.autoWeight)+'" onchange="edit.data.mixed.autoWeight=Number(this.value);editor()"></label><p>Peso del razonamiento: '+esc(100-m.autoWeight)+' %</p><label>Pregunta de razonamiento<textarea oninput="edit.data.mixed.prompt=this.value">'+esc(m.prompt)+'</textarea></label>'+rubricEditor({data:m}).replaceAll('edit.data.','edit.data.mixed.')+'</div>'
+}
+function aedMixedEnable(){if(!Array.isArray(edit.data?.fields)||edit.data.mixed)return;edit.data.mixed={...rubricDefaults(),version:1,autoWeight:70,prompt:''};editor()}
+function aedMixedDisable(){if(confirm('¿Retirar el razonamiento y su rúbrica de esta actividad?')){delete edit.data.mixed;editor()}}
