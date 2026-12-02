@@ -8,6 +8,7 @@ on:
       - 'src/**'
       - 'tests/desktop-audit.cjs'
       - 'tests/windows-distribution-audit.ps1'
+      - 'tests/windows-upgrade-audit.cjs'
       - 'package*.json'
       - 'build.py'
       - '.github/workflows/desktop-audit.yml'
@@ -71,6 +72,32 @@ jobs:
         run: |
           $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'studio-audit/node_modules'
           ./tests/windows-distribution-audit.ps1
+      - name: Obtener versión original RC3
+        uses: actions/checkout@v4
+        with:
+          ref: 70bb442f422dea983dcdbe9b1e80b1c1c52420e9
+          path: rc3
+      - name: Compilar instalador auténtico RC3
+        working-directory: rc3
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          python build.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (Test-Path package-lock.json) {
+            npm ci --no-audit --no-fund
+          } else {
+            npm install --no-audit --no-fund
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx electron-builder --win nsis --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Comprobar actualización real de RC3 a RC4
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'studio-audit/node_modules'
+          node tests/windows-upgrade-audit.cjs
       - name: Conservar ejecutables experimentales
         uses: actions/upload-artifact@v4
         with:
@@ -88,4 +115,5 @@ jobs:
           path: |
             desktop-audit.png
             desktop-audit-final.png
+            desktop-upgrade-audit.png
           if-no-files-found: warn
