@@ -1,5 +1,7 @@
 // Structured, fictitious source documents. No student answers or teacher solution objects enter the renderer.
 const PRO_DOCS={
+ settlement:{label:'Liquidación de haberes y finiquito · datos de partida',area:'Recursos humanos',formats:['pdf','xlsx'],fields:[['inicio','Fecha de inicio','date'],['fin','Fecha de finalización','date'],['motivo','Motivo indicado en el supuesto','text'],['periodo','Periodo pendiente de liquidación','text'],['salario','Salarios pendientes (€)','money'],['vacaciones','Vacaciones pendientes (€)','money'],['extras','Pagas extraordinarias pendientes (€)','money'],['otros','Otros devengos facilitados (€)','money'],['deducciones','Deducciones facilitadas (€)','money']],rows:[]},
+ contribution:{label:'Relación didáctica de datos de cotización',area:'Recursos humanos',formats:['pdf','xlsx'],fields:[['periodo','Periodo de liquidación','text'],['referencia','Referencia de empresa simulada','text']],rows:[['Trabajador ficticio','text'],['Días','qty'],['Base común facilitada (€)','money'],['Base profesional facilitada (€)','money']]},
  cheque:{label:'Cheque simulado',area:'Tesorería',formats:['pdf'],fields:[['lugar','Lugar de emisión','text'],['importe','Importe (€)','money'],['concepto','Concepto / referencia','text']],rows:[]},
  promissory:{label:'Pagaré simulado',area:'Tesorería',formats:['pdf'],fields:[['lugar','Lugar de emisión','text'],['vencimiento','Vencimiento','date'],['importe','Importe (€)','money'],['concepto','Concepto / referencia','text']],rows:[]},
  bill_of_exchange:{label:'Letra de cambio simulada',area:'Tesorería',formats:['pdf'],fields:[['tomador','Tomador ficticio','text'],['lugar','Lugar de emisión','text'],['vencimiento','Vencimiento','date'],['importe','Importe (€)','money'],['concepto','Concepto / referencia','text']],rows:[]},
@@ -38,6 +40,8 @@ function proDocNormalize(x,kind=null,format=null){
  const fields={};for(const [k,l,type] of t.fields)fields[k]=proDocValue(x.fields[k],type,l);
  if(!Array.isArray(x.rows)||x.rows.length>(t.rows.length?60:0)||t.rows.length&&!x.rows.length)throw Error('Número de líneas del documento no válido (1–60 cuando proceda).');
  const rows=x.rows.map((r,i)=>{if(!Array.isArray(r)||r.length!==t.rows.length)throw Error('Columnas incorrectas en línea '+(i+1));return r.map((v,j)=>proDocValue(v,t.rows[j][1],t.rows[j][0]))});
+ if(x.kind==='settlement'&&fields.fin<fields.inicio)throw Error('La finalización no puede preceder al inicio.');
+ if(x.kind==='contribution'&&rows.some(r=>r[1]<1||r[1]>31))throw Error('Días de cotización fuera del intervalo didáctico 1–31.');
  if(['promissory','bill_of_exchange'].includes(x.kind)&&fields.vencimiento<x.date)throw Error('El vencimiento no puede preceder a la emisión.');
  if(['cheque','promissory','bill_of_exchange','transfer','receipt'].includes(x.kind)&&fields.importe<=0)throw Error('El importe debe ser positivo.');
  if(x.kind==='remittance'&&(rows.some(r=>r[2]<x.date||r[3]<=0)||new Set(rows.map(r=>r[0])).size!==rows.length))throw Error('Revisa vencimientos, importes y referencias únicas de la remesa.');
