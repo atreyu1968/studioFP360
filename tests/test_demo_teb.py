@@ -99,8 +99,48 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     (out/'importacion-unidad.json').write_text(json.dumps(restored,ensure_ascii=False,indent=2))
     dest.close()
 
+    # A fictional class: 20 complete submissions, four missing exams, four absent.
+    # Responses are deliberately synthesized for exercising the independent grader;
+    # no claim is made that a student actually solved the activities.
+    evaluation=p.evaluate("""()=>{
+      const plan=planFor('plan-teb-demo'),u=plan.units[0];
+      DB.rosters[plan.id]=Array.from({length:28},(_,i)=>({id:'TEB-'+String(i+1).padStart(2,'0'),name:'Alumno ficticio '+String(i+1).padStart(2,'0')}));
+      const packages=DB.instruments.filter(z=>z.planning?.planId===plan.id);
+      for(const [i,st] of DB.rosters[plan.id].entries())for(const pkg of packages){
+        if(i>=24||i>=20&&pkg.kind==='exam')continue;
+        const seed=360+i,lists=selectedLists(pkg,seed),map=new Map(pkg.items.map(q=>[q.id,q]));
+        const entries=lists.map((list,j)=>Object.fromEntries(list.map((id,k)=>{
+          const q=map.get(id),phase=pkg.stages[j],correct=aiCanonical(q);
+          let answer=q.type==='journal'?Array.from({length:q.data.rows},(_,r)=>(correct[r]||['','','']).map(String)):correct.map(String);
+          const fail=i>=14&&((i+k+j)%4===0||i>=18);
+          if(fail){if(q.type==='journal')answer[0][0]='99999999';else answer=answer.map(()=>'-999999999')}
+          const tries=fail&&phase.kind!=='exam'?phase.attempts:1;
+          return [id,{answer,tries,locked:true,history:Array.from({length:tries},()=>clone(answer)),score:stageScore(q,phase,answer,tries),hints:0}];
+        })));
+        const report={format:'aulafp360-report',schemaVersion:'1.0',packageId:pkg.packageId,reportId:'demo-'+st.id+'-'+pkg.kind,studentId:st.id,student:st.name,group:plan.group,seed,started:Date.now()-60000,completedAt:Date.now(),mode:'offline',lists,entries,closed:lists.map(()=>true),summary:calculateResults(pkg,lists,entries)};
+        if(acceptReport(report)!=='aceptado')throw Error('Informe no incorporado');
+      }
+      planActive=plan.id;planEvaluate();evalSet('scope','unit');evalSet('unitId',u.id);
+      const a=activeEvaluation();
+      return {students:a.rows.length,reports:DB.reports.length,rows:a.rows.map(r=>({id:r.id,name:r.name,grade:r.grade,complete:r.complete,passed:r.passed,coverage:r.coverage,evidence:r.evidence}))};
+    }""")
+    assert evaluation['students']==28 and evaluation['reports']==44,evaluation
+    assert all(r['grade'] is None for r in evaluation['rows'] if int(r['id'].split('-')[1])>=25),evaluation
+    assert all(not r['complete'] for r in evaluation['rows'] if int(r['id'].split('-')[1])>=21),evaluation
+    (out/'evaluacion-grupo-ficticio.json').write_text(json.dumps(evaluation,ensure_ascii=False,indent=2))
+    p.screenshot(path=str(out/'evaluacion-grupo-ficticio.png'))
+    for fn,name in [('exportGrades()','calificaciones-grupo-ficticio.csv'),('auditExportGroupPDF()','resumen-grupo-ficticio.pdf'),('auditExportZIP()','expediente-grupo-ficticio.zip'),('backup()','proyecto-docente-ficticio.json')]:
+        with p.expect_download(timeout=120000) as di:
+            p.evaluate(fn)
+        di.value.save_as(out/name)
+    with zipfile.ZipFile(out/'expediente-grupo-ficticio.zip') as z:
+        assert z.testzip() is None
+        index=json.loads(z.read('indice.json'))
+        assert len(index['students'])==28
+    print('Evaluación TEB ficticia: 28 alumnos, 44 informes sintéticos recalificados, ausencias, CSV, PDF y expediente: OK')
+
     (out/'resumen.json').write_text(json.dumps({'meta':meta,'validation':summary,'portfolio':100,'exam':100,'review':'Pendiente de revisión humana; autoría y licencia no certificadas. HTML no supervisado, solo prueba local.'},ensure_ascii=False,indent=2))
-    (out/'LEEME.txt').write_text('Material ficticio de demostración generado por Studio. No distribuir para evaluación real sin revisar criterios, soluciones, documentos y autoría; configurar PIN propio y exportar nuevamente desde Studio. ZIP docente contiene soluciones. HTML de demostración no supervisado.')
+    (out/'LEEME.txt').write_text('Material ficticio de demostración generado por Studio. No distribuir para evaluación real sin revisar criterios, soluciones, documentos y autoría; configurar PIN propio y exportar nuevamente desde Studio. ZIP docente contiene soluciones. HTML de demostración no supervisado. Los informes del grupo ficticio se generan sintéticamente para probar la evaluación, no proceden de alumnado real.')
     assert not errors,errors
     print('DEMO TEB: 300 actividades distintas, portafolio 100, examen 100, tres casos completos, ZIP unidad y documentos: OK')
     browser.close()
