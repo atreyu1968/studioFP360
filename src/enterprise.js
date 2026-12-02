@@ -116,10 +116,11 @@ function entLedgerView(tab='journal'){
  try{
  const l=enterpriseLedger(entDraft().model),fmt=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(n/100);
  const table=(headers,rows)=>'<div class="tablewrap"><table><thead><tr>'+headers.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
- const tabs=[['journal','Diario'],['ledger','Mayor'],['adjusted','Sumas y saldos'],['final','Balance tras regularización']];
+ const tabs=[['journal','Diario'],['ledger','Mayor'],['adjusted','Sumas y saldos'],['final','Balance tras regularización'],['closing','Asiento de cierre']];
  let body='';
  if(tab==='journal')body=table(['Asiento','Fecha','Concepto','Cuenta','Debe','Haber','Documentos'],l.journal.flatMap(j=>j.rows.map(([c,d,h])=>[j.id,j.date,j.title,c,fmt(d),fmt(h),j.refs.join(', ')])));
  else if(tab==='ledger')body=l.ledger.slice().sort((a,b)=>a.code.localeCompare(b.code)).map(a=>'<h3>Cuenta '+esc(a.code)+'</h3>'+table(['Asiento','Fecha','Concepto','Debe','Haber','Saldo'],a.movements.map(m=>[m.id,m.date,m.title,fmt(m.debit),fmt(m.credit),fmt(m.balance)]))).join('');
+ else if(tab==='closing'){const j=l.closingEntry;body=(j?table(['Fecha','Concepto','Cuenta','Debe','Haber'],j.rows.map(([c,d,h])=>[j.date,j.title,c,fmt(d),fmt(h)])):'<p>No hay saldos pendientes de cierre.</p>')+'<p>Verificación: '+(l.closed.every(a=>!a.debitBalance&&!a.creditBalance)?'Todas las cuentas quedan saldadas.':'Existen saldos pendientes.')+'</p>'}
  else if(tab==='adjusted'||tab==='final'){const rows=l[tab],keys=['debit','credit','debitBalance','creditBalance'];body=table(['Cuenta','Sumas Debe','Sumas Haber','Saldo deudor','Saldo acreedor'],[...rows.map(a=>[a.code,...keys.map(k=>fmt(a[k]))]),['TOTAL',...keys.map(k=>fmt(rows.reduce((n,a)=>n+a[k],0)))]])}
  else throw Error('Vista no válida.');
  modal('Contabilidad integral · Solución docente','<p class="notice">Contiene soluciones. No entregar al alumnado.</p><p>Banco: '+esc(fmt(l.bank))+' · Existencias: '+esc(fmt(l.stock))+' · Resultado: '+esc(fmt(l.result))+' · Activo: '+esc(fmt(l.assets))+' · Patrimonio neto y pasivo: '+esc(fmt(l.equityAndLiabilities))+'</p><div class="row">'+tabs.map(([k,label])=>'<button onclick="entLedgerView('+js(k)+')" '+(k===tab?'disabled':'')+'>'+esc(label)+'</button>').join('')+'</div>'+body+'<p class="muted">'+esc(l.limitations.join(' '))+'</p><button onclick="entReview('+entPage+')">Volver a revisión</button>');
