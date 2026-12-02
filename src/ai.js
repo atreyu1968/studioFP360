@@ -13,7 +13,7 @@ function aiMakePrompt(){
   if(spec.type==='aed'&&f.aedId){const t=(DB.typeTemplates||[]).find(t=>t.id===f.aedId&&t.type==='aed');if(!t)throw Error('Diseño AED no disponible. Selecciona otro.');spec.aedDesign=clone(typeTemplateNormalize(t).data)}
   aiSpec=spec;aiDrafts=[];aiIssues=[];aiRaw='';
   aiPrompt=generationPromptBase(spec.type,spec.count,false,{criterion:f.curriculum.trim(),context:f.context.trim()||'Sin datos adicionales.',difficulty:spec.difficulty,module:spec.moduleName,allowedDocuments:DB.documents.filter(d=>docs.includes(d.id)).map(d=>({id:d.id,name:d.name})),avoid:DB.items.filter(q=>q.moduleCode===spec.moduleCode&&q.ra===spec.ra&&q.ce===spec.ce).slice(-12).map(q=>q.prompt.slice(0,200))});
-  if(spec.aedDesign)aiPrompt+='\nDISEÑO FIJO: '+JSON.stringify(spec.aedDesign)+'\nConserva exactamente definition, etiquetas y tipos de campos, títulos, clases, columnas e índices de bloques. Cambia datos de consulta, opciones si procede, soluciones y enunciados, sin alterar la estructura.';
+  if(spec.aedDesign)aiPrompt+='\nDISEÑO FIJO: '+JSON.stringify(spec.aedDesign)+'\nConserva exactamente definition, etiquetas y tipos de campos, títulos, clases, columnas e índices de bloques y data.weights si existe. Cambia datos de consulta, opciones si procede, soluciones y enunciados, sin alterar la estructura.';
   render();return aiPrompt;
 }
 function aiGenerate(){try{aiMakePrompt();notify('Prompt listo. Revísalo antes de enviarlo.')}catch(e){notify(e.message)}}

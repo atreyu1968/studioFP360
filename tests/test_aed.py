@@ -152,6 +152,53 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     frame4.get_by_role('button',name='Comprobar respuesta',exact=True).click()
     frame4.get_by_role('button',name='Finalizar fase',exact=True).click()
     assert frame4.locator('body').evaluate('()=>S.completed && results().grade===10')
+    # AED 1.4: weighted scoring and protected assessment/export.
+    weighted=p.evaluate("aedWeightedExampleTemplate()")
+    assert p.evaluate("(t)=>aedTests(t).every(x=>Math.abs(x.expected-x.actual)<1e-9)",weighted)
+    assert p.evaluate("(t)=>assessFraction(t,['15','100','0','Sí'])===.5 && assessFraction(t,['','','1085',''])===.5 && assessFraction({...t,partial:false},['15','100','0','Sí'])===0",weighted)
+    assert p.evaluate("async(t)=>same(t,await aedReadZip(aedPackage(t)))",weighted)
+    for weights in [[20,20,50,0],[20,20,50,11],[50,50],[20.5,19.5,50,10]]:
+        assert p.evaluate("({t,w})=>aedErrors({...t.data,weights:w}).length>0",{'t':weighted,'w':weights})
+    assert p.evaluate("(t)=>!aedMatchesLayout({...t.data,weights:[25,25,25,25]},t.data)",weighted)
+    # Construct a genuine independent HTML assessment, not the catalogue demonstration.
+    pack=p.evaluate("""(t)=>{
+      const q={...newItem('aed'),...t,id:'aed-weighted-test',moduleCode:'0441',moduleName:'Técnica Contable',ra:'RA2',ce:'CE2.a',documents:[]};
+      const st={...newStage('assessment'),pool:[q.id],count:1,attempts:1,hints:false,showSolutions:false};
+      const cfg={...clone(BASE.project),coverageVersion:0,stageCoverageVersion:0,curriculum:null,planning:null,primaryRAs:[],kind:'portfolio',supervised:false,title:'Evaluación AED ponderada',stages:[st]};
+      const pkg=build(cfg,[q],[]);
+      return {pkg,html:runtimeHTML(pkg,'offline')};
+    }""",weighted)
+    path=Path(tmp)/'weighted.html';path.write_text(pack['html'],encoding='utf-8')
+    learner=ctx.new_page();learner.on('pageerror',lambda e: errors.append(str(e)));learner.goto(path.as_uri())
+    learner.locator('#student').fill('Alumno ponderado');learner.locator('#studentId').fill('DEMO-05');learner.locator('#group').fill('DEMO')
+    learner.get_by_role('button',name='Comenzar',exact=True).click()
+    learner.get_by_label('Comisión pendiente (€)',exact=True).fill('15')
+    learner.get_by_label('Ingreso pendiente (€)',exact=True).fill('100')
+    learner.get_by_label('Saldo ajustado (€)',exact=True).fill('0')
+    learner.get_by_label('¿Coinciden los saldos?',exact=True).select_option('Sí')
+    learner.get_by_role('button',name='Comprobar respuesta',exact=True).click()
+    learner.get_by_role('button',name='Finalizar fase',exact=True).click()
+    assert learner.evaluate("S.completed && results().grade===5")
+    report=learner.evaluate("({format:'aulafp360-report',schemaVersion:'1.0',packageId:P.packageId,reportId:S.reportId,studentId:S.studentId,student:S.student,group:S.group,seed:S.seed,started:S.started,completedAt:S.completedAt,mode:MODE,lists:S.lists,entries:S.entries,closed:S.closed,summary:results(),supervision:null})")
+    assert p.evaluate("(x)=>{DB.instruments.push(x.pkg);const v=verifyReport(x.report);DB.instruments.pop();return v.result.grade===5}",{'pkg':pack['pkg'],'report':report})
+    learner.close()
+    # Scenario decisions remain usable, but reveal no correctness before assessment submission.
+    secure=p.evaluate("""(t)=>{
+      const q={...newItem('aed'),...t,id:'aed-scenario-test',moduleCode:'0441',moduleName:'Técnica Contable',ra:'RA2',ce:'CE2.a',documents:[]};
+      const st={...newStage('exam'),pool:[q.id],count:1,hints:false,showSolutions:false};
+      const cfg={...clone(BASE.project),coverageVersion:0,stageCoverageVersion:0,curriculum:null,planning:null,primaryRAs:[],kind:'exam',supervised:false,title:'Prueba AED',stages:[st]};
+      return runtimeHTML(build(cfg,[q],[]),'offline');
+    }""",scenario)
+    path=Path(tmp)/'secure.html';path.write_text(secure,encoding='utf-8')
+    learner=ctx.new_page();learner.on('pageerror',lambda e: errors.append(str(e)));learner.goto(path.as_uri())
+    learner.locator('#student').fill('Alumno examen');learner.locator('#studentId').fill('DEMO-06');learner.locator('#group').fill('DEMO')
+    learner.get_by_role('button',name='Comenzar',exact=True).click()
+    learner.get_by_label('¿Se ha registrado el pedido?',exact=True).select_option('No')
+    assert learner.locator('[data-aed-scenario-step="1"]').is_visible()
+    assert learner.locator('[data-aed-scenario-feedback="0"]').inner_text()==''
+    learner.get_by_label('¿Se ha registrado el pedido?',exact=True).select_option('Sí')
+    assert learner.locator('[data-aed-scenario-feedback="0"]').inner_text()==''
+    learner.close()
     assert not errors,errors
-    print('AED: prompt, validación, ZIP, catálogo, corrección parcial, estructura fija, ordenación accesible, fórmulas dinámicas documentos visuales y simuladores secuenciales: OK')
+    print('AED: prompt, validación, ZIP, catálogo, corrección parcial, estructura fija, ordenación accesible, fórmulas dinámicas documentos visuales, simuladores secuenciales, ponderación y evaluación sin ayudas: OK')
     browser.close()

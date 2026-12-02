@@ -119,6 +119,7 @@ function number(v){let s=String(v??'').trim();if(!s)return NaN;if(s.includes(','
 // Shared scoring logic: used by the learner and by the teacher's independent regrade.
 function assessFraction(q,a){
   if(blank(a))return 0;
+  if(q.type==='aed'&&q.partial===true&&q.data.weights){const d=q.data;if(!Array.isArray(a)||a.length!==d.fields.length)return 0;return d.fields.reduce((sum,f,i)=>sum+(!blank(a[i])&&aedStudioFieldCorrect(f,a[i])?d.weights[i]:0),0)/100;}
   if(q.partial===true){let d=q.data;
     if(FIELD_TYPES.includes(q.type)||OFFICE_TYPES.includes(q.type)){
       if(!Array.isArray(a)||a.length!==d.fields.length)return 0;
