@@ -260,7 +260,10 @@ async function proDossierCommitActivities(d){
  const trained=new Set(all.filter(q=>['training','guided'].includes(q.generationPhase)).map(q=>q.ra+' · '+q.ce));
  for(const q of all.filter(q=>['assessment','exam'].includes(q.generationPhase)))if(!trained.has(q.ra+' · '+q.ce))throw Error('Falta entrenamiento en el lote para '+q.ra+' · '+q.ce);
  if(all.some(q=>DB.items.some(x=>x.id===q.id||x.caseTitle===q.caseTitle))||documents.some(x=>DB.documents.some(y=>y.id===x.id)))throw Error('Conflicto de identificadores.');
- DB.items.push(...all);DB.documents.push(...documents);persist();$('modal').close();go('cases');notify(batch.length+' expedientes, '+all.length+' actividades y '+documents.length+' documentos incorporados. Revisa las declaraciones editoriales.');
+ const setId=uid('dossier-set');all.forEach(q=>q.generationSet=setId);
+ const rows=phases.flatMap(phase=>{const items=all.filter(q=>q.generationPhase===phase);return items.length?[{phase,count:items.length,ids:items.map(q=>q.id),key:'Expedientes',type:'journal',difficulty,history:[],activityHistory:[],documentModels:[]}]:[]});
+ DB.generalSets=Array.isArray(DB.generalSets)?DB.generalSets:[];DB.generalSets.push({id:setId,title:u.title+' · Expedientes comerciales',moduleCode:p.moduleCode,planId:p.id,unitId:u.id,author,wizard:{selection:Object.fromEntries(rows.map(r=>[r.phase,r.count])),penalty:0,minutes:0,instructions:'Resuelve los expedientes en el orden establecido. Consulta los documentos de cada actividad.'},rows,dossierBatch:true});
+ DB.items.push(...all);DB.documents.push(...documents);persist();$('modal').close();go('bank');notify(batch.length+' expedientes, '+all.length+' actividades y '+documents.length+' documentos incorporados. Revisa las declaraciones editoriales.');
 }
 function proDossierFingerprint(q){
  const cents=n=>Math.round(n*100);
