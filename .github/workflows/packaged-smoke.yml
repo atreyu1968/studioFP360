@@ -1,4 +1,4 @@
-name: Comprobar binarios RC2
+name: Comprobar binarios candidatos
 on:
   push:
     branches: ['mejora/**']
@@ -6,6 +6,15 @@ on:
       - '.github/workflows/packaged-smoke.yml'
       - 'tests/check_packaged.py'
   workflow_dispatch:
+    inputs:
+      run_id:
+        description: Ejecución de compilación de la revisión candidata
+        required: true
+        default: '46857406054'
+      version:
+        description: Versión esperada en el nombre del archivo
+        required: true
+        default: '0.4.0-rc.3'
 permissions:
   contents: read
   actions: read
@@ -43,19 +52,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          run-id: 46853968726
+          run-id: ${{ inputs.run_id || '46857406054' }}
           github-token: ${{ github.token }}
           path: candidate
       - run: python -m pip install playwright
       - name: Ejecutar distribución Windows
         if: runner.os == 'Windows'
-        run: python tests/check_packaged.py candidate ${{ matrix.kind }}
+        run: python tests/check_packaged.py candidate ${{ matrix.kind }} --version "${{ inputs.version || '0.4.0-rc.3' }}"
       - name: Ejecutar contenido del paquete Linux
         if: runner.os == 'Linux'
-        run: xvfb-run -a python tests/check_packaged.py candidate ${{ matrix.kind }}
+        run: xvfb-run -a python tests/check_packaged.py candidate ${{ matrix.kind }} --version "${{ inputs.version || '0.4.0-rc.3' }}"
       - name: Ejecutar aplicación macOS desde DMG
         if: runner.os == 'macOS'
-        run: python tests/check_packaged.py candidate ${{ matrix.kind }}
+        run: python tests/check_packaged.py candidate ${{ matrix.kind }} --version "${{ inputs.version || '0.4.0-rc.3' }}"
       - uses: actions/upload-artifact@v4
         with:
           name: prueba-binario-${{ matrix.kind }}
