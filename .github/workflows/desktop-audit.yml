@@ -7,6 +7,7 @@ on:
       - 'desktop/**'
       - 'src/**'
       - 'tests/desktop-audit.cjs'
+      - 'tests/windows-distribution-audit.ps1'
       - 'package*.json'
       - 'build.py'
       - '.github/workflows/desktop-audit.yml'
@@ -65,6 +66,11 @@ jobs:
           Get-FileHash -Algorithm SHA256 -Path @($setup[0].FullName,$portable[0].FullName) |
             Select-Object Hash,@{Name='File';Expression={Split-Path $_.Path -Leaf}} |
             ConvertTo-Json | Set-Content -Encoding utf8 dist/sha256.json
+      - name: Ejecutar instalador y portable finales
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'studio-audit/node_modules'
+          ./tests/windows-distribution-audit.ps1
       - name: Conservar ejecutables experimentales
         uses: actions/upload-artifact@v4
         with:
@@ -79,5 +85,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-audit-windows
-          path: desktop-audit.png
+          path: |
+            desktop-audit.png
+            desktop-audit-final.png
           if-no-files-found: warn
