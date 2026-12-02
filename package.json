@@ -1,6 +1,6 @@
 {
   "name": "aulafp360-studio",
-  "version": "0.4.0-rc.1",
+  "version": "0.4.0-rc.2",
   "description": "Entorno docente de programación curricular, actividades y evaluación local",
   "author": "AulaFP360",
   "private": true,
@@ -9,7 +9,7 @@
     "start": "electron .",
     "test:desktop": "node --test desktop/*.test.cjs",
     "dist": "electron-builder --publish never",
-    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never",
     "dist:mac": "electron-builder --mac dmg --x64 --arm64 --publish never",
     "dist:linux": "electron-builder --linux AppImage deb --x64 --publish never"
   },
