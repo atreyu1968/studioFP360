@@ -150,3 +150,35 @@ function proCommercialDossier(raw){
  ];
  return {version:1,reference:ref,documents,teacherTotals:{gross:items.reduce((a,r)=>a+r.gross,0)/100,base:base/100,tax:tax/100,total:total/100}}
 }
+
+let proDossierBusy=false;
+function proDossierRow(r={name:'',quantity:1,price:0,discount:0}){
+ return '<tr data-dossier-row>'+[['name','text','Artículo'],['quantity','number','Unidades'],['price','number','Precio'],['discount','number','Descuento']].map(([k,t,l])=>'<td><input data-dossier="'+k+'" aria-label="'+l+'" type="'+t+'" '+(t==='number'?'min="0" step="'+(k==='quantity'?'1':'0.01')+'"':'maxlength="140"')+' value="'+esc(r[k])+'"></td>').join('')+'<td><button onclick="this.closest(\'tr\').remove()">Quitar</button></td></tr>'
+}
+function proDossierAdd(){const b=$('dossier-rows');if(b.children.length>=60)return notify('Máximo de 60 partidas.');b.insertAdjacentHTML('beforeend',proDossierRow())}
+function proDossierModal(fromEditor=false){
+ if(proDossierBusy)return;
+ const today=new Date().toISOString().slice(0,10),ref='EXP-'+Date.now().toString(36).toUpperCase();
+ const field=(k,l,v,t='text')=>'<label>'+l+'<input id="dossier-'+k+'" type="'+t+'" value="'+esc(v)+'" '+(t==='number'?'min="0" max="100" step="0.01"':'')+'></label>';
+ modal('Generar expediente comercial','<p>Introduce una sola operación. Studio deriva presupuesto, pedido, albarán, factura, transferencia y extracto. Usa datos ficticios. El pago y el extracto contienen el total calculado: no los entregues si ese importe es una respuesta evaluable.</p><div class="grid">'+field('reference','Referencia',ref)+field('seller','Proveedor ficticio','Suministros de simulación')+field('buyer','Cliente ficticio','Cliente de simulación')+field('date','Fecha de pedido',today,'date')+field('delivery','Fecha de entrega y factura',today,'date')+field('payment','Fecha de pago',today,'date')+field('igic','Tipo IGIC del supuesto (%)',7,'number')+'</div><div class="tablewrap"><table><thead><tr><th>Artículo</th><th>Unidades</th><th>Precio (€)</th><th>Dto. (%)</th><th></th></tr></thead><tbody id="dossier-rows">'+proDossierRow({name:'Material de oficina',quantity:10,price:25,discount:0})+'</tbody></table></div><button onclick="proDossierAdd()">+ Partida</button><h3>Documentos que se incorporarán</h3>'+[['quote','Presupuesto'],['order','Pedido'],['delivery','Albarán'],['invoice','Factura'],['transfer','Transferencia (revela total)'],['bank','Extracto (revela total)']].map(([k,l])=>'<label class="pick"><input type="checkbox" data-dossier-kind="'+k+'" '+(['transfer','bank'].includes(k)?'':'checked')+'>'+l+'</label>').join('')+'<div id="dossier-preview"></div><button onclick="proDossierPreview()">Calcular vista previa docente</button><label class="pick"><input id="dossier-confirm" type="checkbox">He revisado los datos y los documentos seleccionados; no contienen respuestas que deban permanecer ocultas.</label><div class="row"><button class="primary" onclick="proDossierSave('+Boolean(fromEditor)+')">Generar documentos seleccionados</button><button onclick="'+(fromEditor?'editor()':"$('modal').close()")+'">Cancelar</button></div>')
+}
+function proDossierRead(){
+ const val=k=>$('dossier-'+k).value,number=v=>v.trim()===''?NaN:Number(v);
+ return proCommercialDossier({reference:val('reference'),seller:val('seller'),buyer:val('buyer'),date:val('date'),delivery:val('delivery'),payment:val('payment'),igic:number(val('igic')),items:[...$('dossier-rows').querySelectorAll('[data-dossier-row]')].map(tr=>{const v=k=>tr.querySelector('[data-dossier="'+k+'"]').value;return {name:v('name'),quantity:number(v('quantity')),price:number(v('price')),discount:number(v('discount'))}})})
+}
+function proDossierPreview(){try{const d=proDossierRead(),t=d.teacherTotals;$('dossier-preview').innerHTML='<div class="notice"><b>Vista exclusiva del docente</b><p>Bruto: '+esc(proDocDisplay(t.gross,'money'))+' · Base: '+esc(proDocDisplay(t.base,'money'))+' · IGIC: '+esc(proDocDisplay(t.tax,'money'))+' · Total: '+esc(proDocDisplay(t.total,'money'))+'</p></div>'}catch(e){notify(e.message)}}
+async function proDossierSave(fromEditor=false){
+ if(proDossierBusy||proDocBusy)return;
+ try{
+  if(!$('dossier-confirm').checked)throw Error('Confirma la revisión documental.');
+  const d=proDossierRead(),selected=new Set([...document.querySelectorAll('[data-dossier-kind]:checked')].map(el=>el.dataset.dossierKind)),models=d.documents.filter(x=>selected.has(x.kind));
+  if(!models.length)throw Error('Selecciona al menos un documento.');
+  const original=fromEditor?edit:null;proDossierBusy=true;
+  const docs=[];for(const m of models)docs.push(await proDocRender(m));
+  if(fromEditor&&edit!==original)throw Error('La actividad cambió durante la generación.');
+  if(new Set(docs.map(x=>x.id)).size!==docs.length||docs.some(x=>DB.documents.some(y=>y.id===x.id)))throw Error('Identificadores documentales duplicados.');
+  DB.documents.push(...docs);
+  if(original){original.documents=[...new Set([...original.documents,...docs.map(x=>x.id)])];original.editorial={...editorialDefaults(),...original.editorial,revisionAccepted:false,originality:false,licenseAccepted:false,thirdParty:[...new Set([...(original.editorial?.thirdParty||[]),'Expediente comercial de simulación generado localmente.'])]}}
+  persist();if(fromEditor)editor();else{$('modal').close();render()}notify(docs.length+' documentos generados'+(fromEditor?' y vinculados al borrador de actividad':' e incorporados a la biblioteca')+'.');
+ }catch(e){notify(e.message)}finally{proDossierBusy=false}
+}
