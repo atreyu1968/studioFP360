@@ -10,3 +10,17 @@ async function render(kind,rows=1){context.kind=kind;context.rows=rows;const blo
 for(const kind of ['invoice','quote','order','delivery','bank'])test('PDF '+kind,async()=>{const p=await render(kind);assert.match(p,/^%PDF-1\.4/);assert.match(p,/\/Count 1\b/);assert.match(p,/DOCUMENTO DID/);assert.match(p,/%%EOF/);assert.match(p,/\/Contents 6 0 R/);assert.match(p,/\/F1 3 0 R/);});
 test('extracto de 60 movimientos, multipágina',async()=>{const p=await render('bank',60);const n=Number(p.match(/\/Count (\d+)/)[1]);assert.ok(n>1);assert.equal((p.match(/\/Type \/Page /g)||[]).length,n);assert.equal((p.match(/EXTRACTO DE CUENTA/g)||[]).length,n);const start=Number(p.match(/startxref\n(\d+)/)[1]);assert.equal(p.slice(start,start+4),'xref');});
 test('compatibilidad PDF de una página',async()=>{const b=vm.runInContext("accountingDocumentEngine.makePdf(new accountingDocumentEngine.PDFCanvas())",context);const p=Buffer.from(await b.arrayBuffer()).toString('latin1');assert.match(p,/\/Count 1\b/);assert.match(p,/\/Kids \[5 0 R\]/);});
+
+async function payment(kind,overrides={}){
+ context.kind=kind;context.overrides=overrides;
+ const blob=vm.runInContext("(()=>{const d=proDocExample(kind,'pdf');Object.assign(d.fields,overrides);return professionalVisualPDF(proDocNormalize(d))})()",context);
+ return Buffer.from(await blob.arrayBuffer()).toString('latin1')
+}
+for(const kind of ['cheque','promissory','bill_of_exchange','transfer','receipt'])test('documento de pago '+kind,async()=>{
+ const p=await payment(kind);assert.match(p,/^%PDF-1\.4/);assert.match(p,/NO NEGOCIABLE/);assert.match(p,/IMPORTE DE LA OPERACI/);assert.match(p,/100,00/);assert.match(p,/%%EOF/);
+});
+test('remesa de recibos',async()=>{const p=await render('remittance');assert.match(p,/REMESA DE RECIBOS/);assert.match(p,/Pagador ficticio/);assert.match(p,/Vencimiento/);});
+test('rechazo de vencimiento previo',async()=>{await assert.rejects(payment('promissory',{vencimiento:'2026-03-09'}),/vencimiento/);});
+test('rechazo de importe cero',async()=>{await assert.rejects(payment('cheque',{importe:0}),/positivo/);});
+test('rechazo de referencias repetidas en remesa',()=>{assert.throws(()=>vm.runInContext("(()=>{const d=proDocExample('remittance','pdf');d.rows.push(d.rows[0].slice());return proDocNormalize(d)})()",context),/referencias únicas/);});
+test('concepto extenso sin pérdida de contenido',async()=>{const p=await payment('receipt',{concepto:'detalle '.repeat(180)+'FIN-DE-CONCEPTO'});assert.match(p,/FIN-DE-CONCEPTO/);});
