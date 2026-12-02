@@ -209,7 +209,7 @@ const assert=require('node:assert/strict');
   lms.on('pageerror',e=>errors.push('SCORM: '+e.message));lms.on('dialog',d=>d.accept());
   try{
    await lms.addInitScript(()=>{
-    const key='audit-lms',initial={'cmi.core.student_id':'LMS-001','cmi.core.student_name':'Alumno LMS ficticio','cmi.core.lesson_status':'not attempted'};
+    const key='audit-lms:'+location.pathname,initial={'cmi.core.student_id':'LMS-001','cmi.core.student_name':'Alumno LMS ficticio','cmi.core.lesson_status':'not attempted'};
     const state=JSON.parse(sessionStorage.getItem(key)||'null')||{values:initial,calls:[]};
     let active=false;
     const save=()=>sessionStorage.setItem(key,JSON.stringify(state));
@@ -243,6 +243,29 @@ const assert=require('node:assert/strict');
    const final=await lms.evaluate(()=>({values:auditLMS.values,calls:auditLMS.calls,completed:S.completed}));
    assert.equal(final.completed,true);assert.equal(final.values['cmi.core.score.raw'],'100');assert.equal(final.values['cmi.core.score.min'],'0');assert.equal(final.values['cmi.core.score.max'],'100');assert.equal(final.values['cmi.core.lesson_status'],'passed');assert.equal(final.values['cmi.core.exit'],'');assert.ok(final.calls.includes('commit'));assert.ok(final.calls.includes('finish'));
    console.log('E2E: SCORM inicializado, progreso restaurado desde LMS, nota 100/100 y estado passed registrados.');
+   // A second SCO contains a mixed activity. Its manual grade must not be sent prematurely.
+   const pendingHTML=await page.evaluate(packageId=>{
+    const p=DB.instruments.find(x=>x.packageId===packageId);
+    if(!p)throw Error('Instrumento mixto ausente');
+    return runtimeHTML(p,'scorm')
+   },mixed.packageId);
+   await lms.route('http://127.0.0.1:8765/aed-scorm-pending.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:pendingHTML}));
+   await lms.goto('http://127.0.0.1:8765/aed-scorm-pending.html');
+   await lms.locator('#group').fill('Grupo de auditoría');
+   await lms.getByRole('button',{name:'Comenzar',exact:true}).click();
+   await lms.locator('[data-acct-index="0"]').fill('100');
+   await lms.locator('[data-acct-index="1"]').fill('7');
+   await lms.locator('#aed-reasoning').fill('Justificación pendiente de corrección docente.');
+   await lms.getByRole('button',{name:'Entregar prueba',exact:true}).click();
+   const pending=await lms.evaluate(()=>({values:auditLMS.values,calls:auditLMS.calls,result:results(),completed:S.completed}));
+   assert.equal(pending.completed,true);
+   assert.equal(pending.result.pending,1);
+   assert.equal(pending.result.grade,null);
+   assert.equal(pending.values['cmi.core.lesson_status'],'completed');
+   assert.equal(Object.hasOwn(pending.values,'cmi.core.score.raw'),false);
+   assert.ok(!pending.calls.includes('set:cmi.core.score.raw'));
+   assert.ok(pending.calls.includes('commit'));
+   console.log('E2E: SCORM con rúbrica pendiente registra completed sin comunicar una nota definitiva.');
   }finally{await lms.close()}
   assert.deepEqual(errors,[]);
   console.log('Pruebas de navegador superadas.');
