@@ -221,6 +221,66 @@ function wizPrepare(){try{
  w.prompt=['Diseña un plan de producción para Formación Profesional. NO generes las preguntas aún. Devuelve exclusivamente un objeto JSON según la plantilla.','Modo: '+(w.mode==='exam'?'prueba objetiva independiente (solo filas exam)':'unidad completa: entrenamiento, guiada, portafolio evaluable y prueba objetiva independiente'),'Usa solo claves RA · CE y tipos autorizados. No inventes currículo. Para cada CE elegido incluye al menos una actividad en CADA fase solicitada (entrenamiento, práctica guiada, portafolio y examen). Para una unidad con portafolio incluye obligatoriamente entrenamiento o práctica guiada antes de la evaluación. Cada fila tiene count entero de 1 a 100 y dificultad baja/media/alta. Suma de filas máximo 500. Los tamaños de banco fijados por el profesor son exactos. Divide filas de más de 100. Evita repetir combinación de CE, fase, tipo y dificultad salvo que sea necesario por el límite.','exam.count es cantidad que resolverá el alumno, no tamaño del banco. Debe ser al menos número de CE y no superar el banco de examen; minutes 0–600, penalty 0–1, un intento. portfolio indica cantidades a resolver por fase, cada una no mayor que el banco de esa fase; assessment debe cubrir todos los CE. Si no se solicita una fase, usa 0 y no crees filas. Mantén unidad existente si se facilita. No declares derechos ni inventes legislación.','DATOS: '+JSON.stringify({module:x.m.moduleName,existingUnit:x.u||null,allowedCriteria:x.criteria,counts:x.counts,brief:w.brief}),'PLANTILLA: '+JSON.stringify(schema)].join('\n');
  w.proposal=null;w.error='';w.raw='';w.basePrompt=w.prompt;wizResponse();
  }catch(e){WIZ.error=e.message;wizForm()}}
+
+function wizModuleGroups(){
+ const m=catalogueById(WIZ?.catalogId);if(!m)return [];
+ const groups=[];for(const c of catalogueCriteria(m)){let g=groups.find(x=>x.ra===c.ra);if(!g){g={ra:c.ra,criteria:[]};groups.push(g)}g.criteria.push(planKey(c))}
+ return groups;
+}
+function wizModuleAllCriteria(){const m=catalogueById(WIZ?.catalogId);return m?catalogueCriteria(m).map(planKey):[]}
+function wizModuleResetAssignments(){const groups=wizModuleGroups();WIZ.unitMode='ra';WIZ.unitCount=groups.length;WIZ.moduleAssignments=groups.map(g=>clone(g.criteria));WIZ.proposal=null;WIZ.error=''}
+function wizModuleDistribute(n){const all=wizModuleAllCriteria(),count=Math.max(1,Math.min(20,Number(n)||1));WIZ.unitCount=count;WIZ.moduleAssignments=Array.from({length:count},()=>[]);all.forEach((k,i)=>WIZ.moduleAssignments[i%count].push(k));WIZ.proposal=null;WIZ.error=''}
+function wizModuleSetMode(mode){if(mode==='ra'){wizModuleResetAssignments()}else{WIZ.unitMode='custom';const n=Math.max(1,Math.min(3,wizModuleAllCriteria().length||1));wizModuleDistribute(n);WIZ.unitMode='custom'}wizModuleForm()}
+function wizModuleResize(n){WIZ.unitMode='custom';wizModuleDistribute(n);wizModuleForm()}
+function wizModuleToggle(i,key,checked){if(!WIZ.moduleAssignments[i])return;WIZ.moduleAssignments[i]=WIZ.moduleAssignments[i].filter(x=>x!==key);if(checked)WIZ.moduleAssignments[i].push(key);WIZ.proposal=null;WIZ.error='';wizModuleForm()}
+function wizModuleSpecs(){
+ const m=catalogueById(WIZ?.catalogId);if(!m)return [];const all=catalogueCriteria(m);
+ if(WIZ.unitMode!=='custom')return wizModuleGroups().map((g,i)=>({index:i,title:'UD '+(i+1)+' · '+g.ra,criteria:clone(g.criteria)}));
+ return (WIZ.moduleAssignments||[]).map((keys,i)=>({index:i,title:'UD '+(i+1),criteria:all.map(planKey).filter(k=>keys.includes(k))}));
+}
+function wizModuleDistributionHTML(){
+ const m=catalogueById(WIZ?.catalogId);if(!m)return '<p class="muted">Selecciona primero el módulo.</p>';
+ const specs=wizModuleSpecs(),all=catalogueCriteria(m),assigned=new Set(specs.flatMap(x=>x.criteria));
+ let h='<label>Distribución de unidades<select onchange="wizModuleSetMode(this.value)"><option value="ra" '+(WIZ.unitMode!=='custom'?'selected':'')+'>Automática: una unidad por resultado de aprendizaje</option><option value="custom" '+(WIZ.unitMode==='custom'?'selected':'')+'>Personalizada: elegir unidades y criterios</option></select></label>';
+ if(WIZ.unitMode!=='custom'){
+  h+='<div class="notice ok"><b>'+specs.length+' unidades</b><p>Una unidad por RA, con todos sus criterios.</p></div><div class="stageList" style="max-height:30vh">'+specs.map(x=>'<div class="step"><b>'+esc(x.title)+'</b><p>'+x.criteria.length+' criterios</p><small>'+x.criteria.map(esc).join(' · ')+'</small></div>').join('')+'</div>';
+ }else{
+  h+='<label>Número de unidades<input type="number" min="1" max="20" value="'+WIZ.unitCount+'" onchange="wizModuleResize(this.value)"></label><p class="muted">Marca en qué unidad se trabajará cada criterio. Puedes asignar un criterio a varias unidades. Al cambiar el número, se redistribuirán inicialmente los criterios.</p>';
+  h+='<div class="tablewrap" style="max-height:42vh"><table><thead><tr><th>RA / CE</th>'+specs.map(x=>'<th>UD '+(x.index+1)+'</th>').join('')+'</tr></thead><tbody>'+all.map(c=>{const k=planKey(c);return '<tr><td><b>'+esc(c.ra+' · '+c.ce)+'</b><br><small>'+esc(c.description||'')+'</small></td>'+specs.map(x=>'<td><input type="checkbox" '+(x.criteria.includes(k)?'checked':'')+' aria-label="'+esc(k+' en UD '+(x.index+1))+'" onchange="wizModuleToggle('+x.index+','+js(k)+',this.checked)"></td>').join('')+'</tr>'}).join('')+'</tbody></table></div>';
+  const missing=all.map(planKey).filter(k=>!assigned.has(k));h+='<div class="notice '+(missing.length?'bad':'ok')+'">'+(missing.length?'Criterios sin asignar: '+missing.map(esc).join(', '):'Todos los criterios están asignados.')+'</div>';
+ }
+ return h;
+}
+function wizModuleForm(){
+ const w=WIZ,m=catalogueById(w.catalogId);
+ modal('Asistente IA · Programación completa del módulo',
+ (w.error?'<div class="notice bad"><b>No se ha podido preparar la propuesta.</b><p>'+esc(w.error)+'</p>Revisa los datos indicados.</div>':'')+
+ '<p><b>Paso 1 de 3 · Configura el módulo y su distribución.</b> Se preparará una programación completa, con un portafolio y una prueba objetiva independiente por unidad.</p>'+
+ '<label>Módulo y ciclo profesional<select onchange="WIZ.catalogId=this.value;wizModuleResetAssignments();wizModuleForm()">'+catalogueOptions(w.catalogId)+'</select></label>'+
+ '<div class="grid"><label>Grupo<input value="'+esc(w.group)+'" oninput="WIZ.group=this.value" placeholder="Ej. 1.º GM Gestión Administrativa"></label><label>Curso académico<input value="'+esc(w.year)+'" oninput="WIZ.year=this.value" placeholder="2026-2027"></label></div>'+
+ '<label>Nombre del docente (obligatorio)<input value="'+esc(w.author)+'" oninput="WIZ.author=this.value" maxlength="200" placeholder="Nombre y apellidos"></label>'+
+ (m?wizModuleDistributionHTML():'')+
+ '<label>Instrucciones generales para la IA<textarea rows="5" maxlength="6000" oninput="WIZ.brief=this.value" placeholder="Ej.: Distribuye las horas del módulo, respeta la secuencia de los RA, utiliza IGIC del 7 % y prioriza supuestos contables.">'+esc(w.brief)+'</textarea></label>'+
+ '<details><summary>Opcional · Cantidades exactas por unidad y licencia</summary><p class="muted">Las cantidades se aplicarán a cada unidad, no al módulo completo.</p><div class="grid">'+Object.entries(GEN_PHASES).map(([k,v])=>'<label>'+esc(v)+' · banco por unidad<input type="number" min="0" max="500" step="1" value="'+esc(w.counts[k])+'" placeholder="Según instrucciones" oninput="WIZ.counts['+js(k)+']=this.value"></label>').join('')+'<label>Licencia<select onchange="WIZ.license=this.value">'+Object.keys(LICENSES).filter(k=>k!=='Otra acordada con la entidad editora').map(k=>'<option '+(k===w.license?'selected':'')+'>'+esc(k)+'</option>').join('')+'</select></label></div></details>'+
+ (m?'<details><summary>Currículo del módulo · '+catalogueCriteria(m).length+' criterios</summary><div class="stageList">'+catalogueCriteria(m).map(c=>'<p><b>'+esc(c.ra+' · '+c.ce)+'</b> '+esc(c.description)+'</p>').join('')+'</div></details>':'')+
+ '<p class="muted">La IA propone títulos, secuenciación, horas, actividades y pruebas para cada unidad. Studio verifica la distribución curricular antes de crear los bancos.</p><button class="primary" onclick="wizModulePrepare()">Preparar propuesta del módulo</button>');
+}
+function wizModuleContext(){
+ const w=WIZ,m=catalogueById(w.catalogId);
+ if(!m)throw Error('Selecciona el módulo y ciclo profesional.');
+ if(!string(w.group))throw Error('Indica el grupo destinatario.');
+ if(!/^[0-9]{4}-[0-9]{4}$/.test(w.year)||Number(w.year.slice(5))!==Number(w.year.slice(0,4))+1)throw Error('Indica el curso académico con el formato 2026-2027.');
+ if(!string(w.author)||w.author.length>200)throw Error('Indica el nombre y apellidos del docente.');
+ if(!string(w.brief)||w.brief.length>6000)throw Error('Escribe las instrucciones generales para la IA.');
+ const c=catalogueSnapshot(m);if(!curriculumValid(c,m.moduleCode))throw Error('Currículo del catálogo no válido.');
+ const criteria=c.criteria.map(x=>({key:planKey(x),description:x.description,types:recommendedTypes(m,x)})),specs=wizModuleSpecs(),all=criteria.map(x=>x.key);
+ if(!specs.length||specs.length>20)throw Error('La programación debe contener entre una y veinte unidades.');
+ if(specs.some(x=>!x.criteria.length))throw Error('Todas las unidades deben tener al menos un criterio asignado.');
+ const assigned=new Set(specs.flatMap(x=>x.criteria)),missing=all.filter(k=>!assigned.has(k));if(missing.length)throw Error('Asigna todos los criterios del módulo. Faltan: '+missing.join(', '));
+ const counts={};for(const k of Object.keys(GEN_PHASES)){if(w.counts[k]!==''){const n=Number(w.counts[k]);if(!Number.isInteger(n)||n<0||n>GEN_MAX)throw Error('Cantidad no válida: '+GEN_PHASES[k]);counts[k]=n}}
+ if(Object.values(counts).reduce((a,b)=>a+b,0)>GEN_MAX)throw Error('El máximo por unidad es de 500 actividades sumando todas las fases.');
+ return {m,c,criteria,specs,counts};
+}
 function wizRepair(){const w=WIZ;w.prompt=w.basePrompt+'\nCorrige la propuesta anterior sin cambiar los datos del encargo. Incidencia detectada: '+w.error+'\nPropuesta anterior: '+w.raw.slice(0,60000)+'\nDevuelve el objeto JSON completo corregido.';wizResponse()}
 function wizResponse(){
  const w=WIZ;modal('Asistente IA · Propuesta','<p><b>Paso 2 de 3 · Obtener una propuesta.</b> Studio enviará solo el encargo y el currículo autorizado; no datos del alumnado.</p>'+(w.error?'<div class="notice bad"><b>No se puede aceptar la propuesta</b><p>'+esc(w.error)+'</p><button onclick="wizRepair()">Preparar corrección</button></div>':'')+'<label>Prompt generado<textarea id="wizPrompt" rows="8" readonly>'+esc(w.prompt)+'</textarea></label><div class="row"><button onclick="wizCopy()">Copiar prompt</button><button onclick="dl(\'propuesta-unidad.txt\',WIZ.prompt,\'text/plain\')">Descargar prompt</button><button class="primary" id="wizRun" onclick="wizAPI()" '+(window.studioDesktop?.generate&&!wizBusy?'':'disabled')+'>Generar propuesta con IA</button></div><label>Respuesta de la IA (JSON)<textarea id="wizRaw" rows="9" oninput="WIZ.raw=this.value">'+esc(w.raw)+'</textarea></label><div class="row"><button class="primary" onclick="wizParse()">Validar propuesta</button><button onclick="wizForm()">Volver a instrucciones</button></div><p class="muted">En HTML copia el prompt a tu IA y pega su respuesta. En escritorio utiliza la configuración permanente.</p>');
