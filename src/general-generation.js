@@ -181,9 +181,10 @@ function genSavedHTML(){
  const queue=Array.isArray(DB.generalQueue)?DB.generalQueue:[],draft=DB.generalDraft,sets=DB.generalSets||[],batches={};
  for(const set of sets)if(set.batchId){if(!batches[set.batchId])batches[set.batchId]=[];batches[set.batchId].push(set)}
  const batchHTML=Object.entries(batches).map(([id,rows])=>{
-  const total=rows[0].batchTotal||rows.length,complete=rows.length===total;
+  const total=rows[0].batchTotal||rows.length,complete=rows.length===total,unitIds=new Set(rows.map(x=>x.unitId));
   const ready=complete&&rows.every(set=>{try{return genSetItems(set.id).items.every(q=>!editorialErrors(q).length)}catch{return false}});
-  return '<div class="notice"><b>Programación modular · '+esc(rows[0].moduleCode)+' · '+rows.length+'/'+total+' unidades</b><p>'+(ready?'Todos los bancos están incorporados y tienen revisión editorial. Puedes archivar los '+(total*2)+' instrumentos del módulo.':'Completa la generación de las unidades y su revisión editorial para archivar los '+(total*2)+' instrumentos.')+'</p><button class="primary" '+(ready?'':'disabled')+' onclick="wizArchiveModuleInstruments('+js(id)+')">Crear y archivar portafolios y pruebas de todas las unidades</button></div>';
+  const archived=DB.instruments.filter(p=>p.planning?.planId===rows[0].planId&&unitIds.has(p.planning.unitId)).length,done=archived>=total*2;
+  return '<div class="notice"><b>Programación modular · '+esc(rows[0].moduleCode)+' · '+rows.length+'/'+total+' unidades</b><p>'+(done?'Los '+archived+' instrumentos de esta programación ya están archivados. Están disponibles en Evaluación e informes.':ready?'Todos los bancos están incorporados y tienen revisión editorial. Puedes archivar los '+(total*2)+' instrumentos del módulo.':'Completa la generación de las unidades y su revisión editorial para archivar los '+(total*2)+' instrumentos.')+'</p><button class="primary" '+(ready&&!done?'':'disabled')+' onclick="wizArchiveModuleInstruments('+js(id)+')">'+(done?'Instrumentos archivados':'Crear y archivar portafolios y pruebas de todas las unidades')+'</button></div>';
  }).join('');
  return (draft?'<div class="notice"><b>Generación curricular pendiente</b> · '+esc(draft.batchTotal>1?'Unidad '+draft.batchIndex+'/'+draft.batchTotal:'Unidad individual')+' <button onclick="genReview()">Continuar revisión</button></div>':'')+
  (queue.length?'<div class="notice"><b>Cola de generación modular</b><p>'+queue.length+' unidades esperan su turno. Cada una tendrá su propio banco, portafolio y prueba objetiva.</p></div>':'')+batchHTML+
@@ -476,5 +477,5 @@ function wizArchiveModuleInstruments(batchId){
     if(!old){DB.instruments.push({...draft,packageId:uid('pkg')});added++}
    }
   }finally{DB.project=previous}
-  persist();notify('Instrumentos archivados: '+projects.length+' ('+added+' nuevos). Ya están disponibles en Evaluación e informes.');
+  persist();render();notify('Instrumentos archivados: '+projects.length+' ('+added+' nuevos). Ya están disponibles en Evaluación e informes.');
  }catch(e){notify(e.message)}}
