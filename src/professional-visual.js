@@ -1,5 +1,6 @@
 // Professional PDF layouts. Source documents intentionally omit assessed results.
 function professionalVisualPDF(x){
+ if(['igic_return','withholding_return','corporation_tax','corrective_invoice','advance_invoice'].includes(x.kind))return professionalFiscalPDF(x);
  if(['payroll','contract','settlement'].includes(x.kind))return professionalHRPDF(x);
  if(['cheque','promissory','bill_of_exchange','transfer','receipt'].includes(x.kind))return professionalPaymentPDF(x);
  const {PDFCanvas,makePdf}=accountingDocumentEngine;
@@ -71,5 +72,29 @@ function professionalHRPDF(x){
  if(x.kind==='payroll'){section('I. IDENTIFICACIÓN DEL PERIODO');row('Periodo',f.periodo);row('Categoría profesional',f.puesto);section('II. DEVENGOS');row('Salario base',f.base,'money');row('Complementos',f.complementos,'money');blankResult('Total devengado · a calcular');section('III. DEDUCCIONES');row('Cuota trabajador facilitada',f.ss,'money');row('Retención facilitada',f.irpf,'money');blankResult('Total deducciones · a calcular');blankResult('Líquido a percibir · a calcular')}
  else if(x.kind==='contract'){section('I. CONDICIONES DEL PUESTO');row('Puesto',f.puesto);row('Inicio',f.inicio,'date');row('Modalidad indicada',f.modalidad);row('Jornada y horario',f.jornada);row('Retribución mensual bruta',f.salario,'money');section('II. DURACIÓN Y CONDICIONES');row('Condiciones del supuesto',f.duracion);need(55);c.text(36,y-12,'Ficha informativa: no constituye contrato de trabajo.',10,true);y-=30}
  else{section('I. DATOS DE FINALIZACIÓN');row('Inicio',f.inicio,'date');row('Finalización',f.fin,'date');row('Motivo indicado',f.motivo);row('Periodo pendiente',f.periodo);section('II. DEVENGOS FACILITADOS');row('Salarios pendientes',f.salario,'money');row('Vacaciones pendientes',f.vacaciones,'money');row('Pagas extraordinarias',f.extras,'money');row('Otros devengos',f.otros,'money');blankResult('Total devengado · a calcular');section('III. DEDUCCIONES');row('Deducciones facilitadas',f.deducciones,'money');blankResult('Líquido pendiente · a calcular')}
+ return makePdf(pages,x.number)
+}
+
+function professionalFiscalPDF(x){
+ const {PDFCanvas,makePdf}=accountingDocumentEngine,ink=[.18,.32,.28],pale=[.93,.96,.94],pages=[];
+ const title={igic_return:'LIQUIDACIÓN DIDÁCTICA DE IGIC',withholding_return:'LIQUIDACIÓN DE RETENCIONES',corporation_tax:'IMPUESTO SOBRE SOCIEDADES',corrective_invoice:'FACTURA RECTIFICATIVA',advance_invoice:'FACTURA DE ANTICIPO'}[x.kind];
+ const split=(v,n)=>{let a=[];for(const w of String(v).split(/\s+/)){let r=w;while(r.length>n){a.push(r.slice(0,n));r=r.slice(n)}if(r){if(a.length&&a.at(-1).length+r.length+1<=n)a[a.length-1]+=' '+r;else a.push(r)}}return a.length?a:['']};
+ let c,y,sectionName='';
+ function page(){c=new PDFCanvas();pages.push(c);c.rect(36,750,523,54,ink);c.text(46,778,title,18,true,[1,1,1]);c.text(46,760,'SIMULACIÓN DIDÁCTICA · NO ES UN MODELO OFICIAL',9,true,[1,1,1]);c.text(36,727,'Referencia: '+x.number,10,true);c.rightText(558,727,x.date.split('-').reverse().join('/'),10);
+ c.text(36,703,'DECLARANTE / EMISOR FICTICIO',9,true);c.text(306,703,'DESTINATARIO FICTICIO',9,true);split(x.issuer,37).forEach((l,i)=>c.text(36,687-i*13,l,10));split(x.recipient,37).forEach((l,i)=>c.text(306,687-i*13,l,10));y=635;
+ c.line(36,64,523);c.text(36,47,'SIN VALIDEZ FISCAL · NO PRESENTAR ANTE LA ADMINISTRACIÓN TRIBUTARIA',9,true,[.55,.18,.18]);c.rightText(558,30,'AulaFP360 Studio · página '+pages.length,8)}
+ function bar(label){c.rect(36,y-20,523,23,ink);c.text(44,y-12,label,10,true,[1,1,1]);y-=27}
+ function need(h){if(y-h<82){page();if(sectionName)bar(sectionName+' (continuación)')}}
+ function section(label){sectionName='';need(56);sectionName=label;bar(label)}
+ function row(label,value,type='text'){const v=type==='date'?value.split('-').reverse().join('/'):proDocDisplay(value,type),lines=split(v,44),labels=split(label,35);let offset=0,n=Math.max(lines.length,labels.length);
+ while(offset<n){need(32);const count=Math.min(n-offset,Math.max(1,Math.floor((y-86)/14))),h=count*14+8;c.rect(36,y-h,523,h,pale);labels.slice(offset,offset+count).forEach((l,i)=>c.text(43,y-13-i*14,l,9,true));lines.slice(offset,offset+count).forEach((l,i)=>c.text(288,y-13-i*14,l,10));y-=h;c.line(36,y,523);offset+=count}}
+ function result(label){need(34);c.rect(36,y-26,523,26,[.96,.97,.96]);c.text(43,y-17,label,10,true);c.rect(405,y-22,145,18,[1,1,1]);c.line(405,y-22,145);y-=29}
+ function entries(){x.rows.forEach((r,i)=>{need(60);c.text(43,y-12,'OPERACIÓN '+String(i+1).padStart(2,'0'),10,true,ink);y-=19;PRO_DOCS[x.kind].rows.forEach(([label,type],j)=>row(label,r[j],type));y-=7})}
+ page();const f=x.fields;
+ if(x.kind==='igic_return'){section('A. PERIODO Y DATOS FACILITADOS');row('Periodo',f.periodo);row('Saldo anterior disponible',f.compensacion,'money');row('Otros ajustes facilitados',f.ajustes,'signedMoney');section('B. OPERACIONES');entries();section('C. LIQUIDACIÓN A CALCULAR');result('Total cuotas repercutidas');result('Total cuotas soportadas deducibles');result('Diferencia de cuotas');result('Resultado según el supuesto')}
+ else if(x.kind==='withholding_return'){section('A. IDENTIFICACIÓN');row('Periodo',f.periodo);row('Clase de retención',f.clase);section('B. PERCEPTORES Y BASES');entries();section('C. RESULTADOS A CALCULAR');result('Total bases');result('Total retenciones')}
+ else if(x.kind==='corporation_tax'){section('A. DATOS DEL EJERCICIO');row('Ejercicio fiscal',f.ejercicio);row('Resultado contable',f.resultado,'signedMoney');row('Ajustes positivos',f.aumentos,'money');row('Ajustes negativos',f.disminuciones,'money');row('Compensación facilitada',f.compensacion,'money');section('B. DATOS PARA LA CUOTA');row('Tipo del supuesto',f.tipo,'percent');row('Deducciones facilitadas',f.deducciones,'money');row('Pagos a cuenta',f.pagos,'money');section('C. LIQUIDACIÓN A CALCULAR');result('Base previa');result('Base tras compensación');result('Cuota íntegra');result('Cuota tras deducciones');result('Resultado del supuesto')}
+ else if(x.kind==='corrective_invoice'){section('A. FACTURA RECTIFICADA');row('Referencia original',f.original);row('Fecha original',f.fechaOriginal,'date');row('Motivo',f.motivo);row('Sentido',f.sentido);row('Tipo IGIC facilitado',f.igic,'percent');section('B. PARTIDAS RECTIFICADAS');entries();section('C. IMPORTES A CALCULAR');result('Variación de base imponible');result('Variación de cuota IGIC');result('Variación del total')}
+ else {section('A. OPERACIÓN FUTURA');row('Referencia',f.pedido);row('Concepto',f.concepto);row('Condiciones de pago',f.pago);section('B. DATOS DEL ANTICIPO');row('Base facilitada',f.base,'money');row('Tipo IGIC facilitado',f.igic,'percent');section('C. IMPORTES A CALCULAR');result('Cuota IGIC');result('Total anticipo')}
  return makePdf(pages,x.number)
 }
