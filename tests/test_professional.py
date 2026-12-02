@@ -20,7 +20,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=__import__('os').environ.get('CHROMIUM_PATH') or __import__('shutil').which('chromium'),headless=True,args=['--no-sandbox']);c=b.new_context(accept_downloads=True,viewport={'width':1440,'height':1000});errors=[]
  def page(html):
   p=c.new_page();p.on('pageerror',lambda e: errors.append(str(e)));p.on('dialog',lambda d:d.accept());p.set_content(html);return p
- p=page((root/'index.html').read_text());p.evaluate('loadDemo()');assert p.evaluate('Object.keys(TYPES).length')==36
+ p=page((root/'index.html').read_text());p.evaluate('loadDemo()');assert p.evaluate("Object.keys(TYPES).length===37 && Object.hasOwn(TYPES,'aed')")
  # All type templates include a solution and pass validation once required metadata supplied.
  types=p.evaluate("Object.keys(TYPES).map(t=>[t,validate({...newItem(t),...(t==='open_response'?{data:{...rubricDefaults(),reference:'Respuesta de referencia'}}:{}),title:'Ejemplo',ra:'RA-DEMO',ce:'CE-DEMO',prompt:'Ejemplo',feedback:'Solución'})])");assert not any(x[1] for x in types),types
  # Every sample has a known answer that scores one; this tests all 22 represented types.
