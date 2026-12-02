@@ -38,7 +38,8 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "deleteAppDataOnUninstall": false
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "AulaFP360-Studio-${version}-windows-${arch}-setup.${ext}"
     },
     "mac": {
       "target": "dmg",
@@ -51,6 +52,12 @@
       ],
       "category": "Education",
       "maintainer": "AulaFP360"
+    },
+    "portable": {
+      "artifactName": "AulaFP360-Studio-${version}-windows-${arch}-portable.${ext}"
+    },
+    "dmg": {
+      "artifactName": "AulaFP360-Studio-${version}-macos-${arch}.${ext}"
     }
   }
 }
