@@ -69,7 +69,7 @@ function proDocWord(x){
 }
 async function proDocRender(raw){
  const x=proDocNormalize(raw),title=PRO_DOCS[x.kind].label;
- const blob=x.format==='pdf'?new Blob([auditPDF(title,proDocBlocks(x))],{type:PRO_FORMAT_MIME.pdf}):new Blob([zip(x.format==='xlsx'?proDocWorkbook(x):proDocWord(x))],{type:PRO_FORMAT_MIME[x.format]});
+ const blob=x.format==='pdf'?(professionalVisualPDF(x)||new Blob([auditPDF(title,proDocBlocks(x))],{type:PRO_FORMAT_MIME.pdf})):new Blob([zip(x.format==='xlsx'?proDocWorkbook(x):proDocWord(x))],{type:PRO_FORMAT_MIME[x.format]});
  const bytes=new Uint8Array(await blob.arrayBuffer());if(!bytes.length||bytes.length>10000000)throw Error('Documento fuera de límite.');
  let bin='';for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode(...bytes.slice(i,i+8192));const doc={id:uid('doc'),name:safeName(x.number+'-'+title)+'.'+x.format,mime:PRO_FORMAT_MIME[x.format],base64:btoa(bin)};if(!docValid(doc))throw Error('Documento no válido.');return doc
 }
