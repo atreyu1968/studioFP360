@@ -178,10 +178,16 @@ async function genCommit(){
  finally{genBusy=false;if(next)genReview()}
 }
 function genSavedHTML(){
- const queue=Array.isArray(DB.generalQueue)?DB.generalQueue:[],draft=DB.generalDraft;
+ const queue=Array.isArray(DB.generalQueue)?DB.generalQueue:[],draft=DB.generalDraft,sets=DB.generalSets||[],batches={};
+ for(const set of sets)if(set.batchId){if(!batches[set.batchId])batches[set.batchId]=[];batches[set.batchId].push(set)}
+ const batchHTML=Object.entries(batches).map(([id,rows])=>{
+  const total=rows[0].batchTotal||rows.length,complete=rows.length===total;
+  const ready=complete&&rows.every(set=>{try{return genSetItems(set.id).items.every(q=>!editorialErrors(q).length)}catch{return false}});
+  return '<div class="notice"><b>Programación modular · '+esc(rows[0].moduleCode)+' · '+rows.length+'/'+total+' unidades</b><p>'+(ready?'Todos los bancos están incorporados y tienen revisión editorial. Puedes archivar los '+(total*2)+' instrumentos del módulo.':'Completa la generación de las unidades y su revisión editorial para archivar los '+(total*2)+' instrumentos.')+'</p><button class="primary" '+(ready?'':'disabled')+' onclick="wizArchiveModuleInstruments('+js(id)+')">Crear y archivar portafolios y pruebas de todas las unidades</button></div>';
+ }).join('');
  return (draft?'<div class="notice"><b>Generación curricular pendiente</b> · '+esc(draft.batchTotal>1?'Unidad '+draft.batchIndex+'/'+draft.batchTotal:'Unidad individual')+' <button onclick="genReview()">Continuar revisión</button></div>':'')+
- (queue.length?'<div class="notice"><b>Cola de generación modular</b><p>'+queue.length+' unidades esperan su turno. Cada una tendrá su propio banco, portafolio y prueba objetiva.</p></div>':'')+
- (DB.generalSets||[]).map(s=>'<div class="card"><h3>'+esc(s.moduleCode+' · '+s.title)+'</h3><p>'+s.rows.reduce((n,r)=>n+r.count,0)+' actividades previstas · '+esc(s.author)+(s.batchTotal>1?' · Unidad '+s.batchIndex+'/'+s.batchTotal:'')+'</p><button onclick="genExportSet('+js(s.id)+')">ZIP docente del banco</button> <button onclick="genEditorial('+js(s.id)+')">Revisión editorial conjunta</button>'+(s.wizard?'<div class="row">'+(s.rows.some(r=>r.phase==='assessment')?'<button class="primary" onclick="wizInstrument('+js(s.id)+',\'portfolio\')">Abrir portafolio de esta unidad</button>':'')+(s.rows.some(r=>r.phase==='exam')?'<button class="primary" onclick="wizInstrument('+js(s.id)+',\'exam\')">Abrir prueba de esta unidad</button>':'')+'</div>':'')+'</div>').join('');
+ (queue.length?'<div class="notice"><b>Cola de generación modular</b><p>'+queue.length+' unidades esperan su turno. Cada una tendrá su propio banco, portafolio y prueba objetiva.</p></div>':'')+batchHTML+
+ sets.map(set=>'<div class="card"><h3>'+esc(set.moduleCode+' · '+set.title)+'</h3><p>'+set.rows.reduce((n,r)=>n+r.count,0)+' actividades previstas · '+esc(set.author)+(set.batchTotal>1?' · Unidad '+set.batchIndex+'/'+set.batchTotal:'')+'</p><button onclick="genExportSet('+js(set.id)+')">ZIP docente del banco</button> <button onclick="genEditorial('+js(set.id)+')">Revisión editorial conjunta</button>'+(set.wizard?'<div class="row">'+(set.rows.some(r=>r.phase==='assessment')?'<button class="primary" onclick="wizInstrument('+js(set.id)+',\'portfolio\')">Abrir portafolio de esta unidad</button>':'')+(set.rows.some(r=>r.phase==='exam')?'<button class="primary" onclick="wizInstrument('+js(set.id)+',\'exam\')">Abrir prueba de esta unidad</button>':'')+'</div>':'')+'</div>').join('');
 }
 
 function genSetItems(id){const s=(DB.generalSets||[]).find(x=>x.id===id);if(!s)throw Error('Banco no encontrado.');const items=s.rows.flatMap(r=>r.ids.map(id=>item(id)));if(items.some(q=>!q))throw Error('Faltan actividades del banco.');return{s,items}}
@@ -433,20 +439,42 @@ function wizApply(){try{
  if(!x.u){DB.plans=x.p?DB.plans.map(q=>q.id===p.id?p:q):[...DB.plans,p];DB.curricula[p.moduleCode]=clone(p.curriculum)}
  DB.generalDraft=d;planActive=p.id;persist();genReview();notify('Plan de generación creado. Genera pendientes por API o por lotes externos.');
  }catch(e){notify(e.message)}}
-function wizInstrument(setId,kind){try{
+function wizProjectForSet(setId,kind){
  const {s,items}=genSetItems(setId),p=planFor(s.planId),u=p?.units.find(x=>x.id===s.unitId);
- if(!s.wizard||!p||!u)throw Error('Programación de origen no disponible.');for(const q of items){const errors=editorialErrors(q);if(errors.length)throw Error('Completa la revisión editorial conjunta antes de abrir el instrumento.');}
+ if(!s.wizard||!p||!u)throw Error('Programación de origen no disponible.');
+ for(const q of items){const errors=editorialErrors(q);if(errors.length)throw Error('Completa la revisión editorial conjunta de «'+s.title+'» antes de crear instrumentos.');}
  const phases=kind==='exam'?['exam']:['training','guided','assessment'],stages=[];
  for(const phase of phases){
   const pool=s.rows.filter(r=>r.phase===phase).flatMap(r=>r.ids),count=s.wizard.selection[phase];
   if(!pool.length)continue;
-  if(!Number.isInteger(count)||count<1||count>pool.length)throw Error('Revisa la cantidad prevista de '+GEN_PHASES[phase]+'.');
+  if(!Number.isInteger(count)||count<1||count>pool.length)throw Error('Revisa la cantidad prevista de '+GEN_PHASES[phase]+' en '+u.title+'.');
   const st={...newStage(phase),pool,count,random:count<pool.length};
   if(phase==='exam'){st.penalty=s.wizard.penalty;st.minutes=s.wizard.minutes;st.attempts=1;st.hints=false;st.showSolutions=false}
   stages.push(st);
  }
  const project={...clone(BASE.project),title:(kind==='exam'?'Prueba objetiva · ':'Portafolio · ')+u.title,kind,moduleCode:p.moduleCode,moduleName:p.moduleName,unit:u.title,curriculum:clone(p.curriculum),coverageMode:'unit',planning:planSnapshot(p,u),primaryRAs:[],pass:p.pass,weights:clone(p.ceWeights),instructions:s.wizard.instructions||BASE.project.instructions,stages};
- project.stageCoverageVersion=kind==='portfolio'?1:0;const errors=validateProject(project,DB.items,DB.documents).err;if(errors.length)throw Error(errors.join('; '));
+ project.stageCoverageVersion=kind==='portfolio'?1:0;
+ const errors=validateProject(project,DB.items,DB.documents).err;if(errors.length)throw Error(u.title+' · '+errors.join('; '));
+ return project;
+}
+function wizInstrument(setId,kind){try{
+ const project=wizProjectForSet(setId,kind);
  if(DB.project.stages.some(st=>st.pool.length)&&!confirm('¿Abrir el instrumento generado y sustituir el constructor actual? Los instrumentos archivados se conservan.'))return;
  DB.project=project;persist();go('builder');notify('Instrumento preparado. Revisa derechos, supervisión y exportación.');
+ }catch(e){notify(e.message)}}
+function wizArchiveModuleInstruments(batchId){
+ try{
+  const sets=(DB.generalSets||[]).filter(x=>x.batchId===batchId).sort((a,b)=>a.batchIndex-b.batchIndex),total=sets[0]?.batchTotal||0;
+  if(!total||sets.length!==total)throw Error('Todavía no están incorporados todos los bancos de las unidades.');
+  if(DB.generalDraft?.batchId===batchId||(DB.generalQueue||[]).some(x=>x.batchId===batchId))throw Error('Termina primero la generación de todas las unidades.');
+  const projects=[];for(const set of sets){projects.push(wizProjectForSet(set.id,'portfolio'));projects.push(wizProjectForSet(set.id,'exam'))}
+  const previous=DB.project;let added=0;
+  try{
+   for(const project of projects){
+    DB.project=project;const draft=build();delete draft.packageId;
+    const signature=JSON.stringify(draft),old=DB.instruments.find(p=>{const x=clone(p);delete x.packageId;return JSON.stringify(x)===signature});
+    if(!old){DB.instruments.push({...draft,packageId:uid('pkg')});added++}
+   }
+  }finally{DB.project=previous}
+  persist();notify('Instrumentos archivados: '+projects.length+' ('+added+' nuevos). Ya están disponibles en Evaluación e informes.');
  }catch(e){notify(e.message)}}
