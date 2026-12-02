@@ -111,6 +111,28 @@ const assert=require('node:assert/strict');
   console.log('E2E: cuatro manipulaciones rechazadas y entrega recuperada tras recarga.');
   await student.close();
   console.log('E2E: entrega mixta, rúbrica, nota 8.50, evidencia intacta y duplicado rechazado.');
+  // Complete teaching package round trip with real plan, instrument, documents and bank.
+  const share=await page.evaluate(async()=>{
+   const p={id:'audit-share-source',revision:1,group:'Origen ficticio',year:'2026-2027',title:'Programación de prueba',moduleCode:'TESTZIP',moduleName:'Módulo ficticio',curriculum:{moduleCode:'TESTZIP',source:'Datos ficticios de auditoría',version:'1',confirmed:true,demo:true,criteria:[{ra:'RA1',ce:'CEa'}]},units:[{id:'audit-ud',title:'Unidad de prueba',period:'1',hours:25,criteria:['RA1 · CEa']}],ceWeights:{},instrumentWeights:{portfolio:60,exam:40},pass:5,coverage:0,requireAllRA:true,allowFailedCE:false};
+   const u=p.units[0];planSave(p);
+   const doc={id:'audit-share-doc',name:'Referencia.txt',mime:'text/plain',base64:btoa('Documento ficticio')};
+   // Use a supported PDF attachment rather than an arbitrary MIME type.
+   doc.name='Referencia.pdf';doc.mime='application/pdf';doc.base64=btoa('%PDF-1.4\n%%EOF');
+   DB.documents.push(doc);
+   const make=(step)=>({...newItem('numeric'),id:'audit-share-act-'+step,title:'Paso '+step,moduleCode:p.moduleCode,moduleName:p.moduleName,ra:'RA1',ce:'CEa',unit:u.title,prompt:'Calcula el importe '+step,feedback:'Resultado esperado',data:{correct:step*10,tolerance:.01},caseId:'audit-share-case',caseTitle:'Expediente ficticio',caseIntro:'Contexto de auditoría',caseStep:step,dossierPlanId:p.id,dossierUnitId:u.id,generationPhase:'exam',documents:[doc.id]});
+   const items=[make(1),make(2)];DB.items.push(...items);
+   const st={...newStage('exam'),pool:items.map(q=>q.id),count:2};
+   const project={...clone(BASE.project),title:'Examen de intercambio',kind:'exam',moduleCode:p.moduleCode,moduleName:p.moduleName,coverageVersion:0,supervised:false,planning:planSnapshot(p,u),stages:[st]};
+   const instrument=build(project,items,[doc]);importInstrument(instrument);
+   const pack=makeTeachingPackage(p.id,u.id),blob=teachingZIP(pack),decoded=await readTeachingZIP(blob);
+   const before=JSON.stringify(decoded),r=importTeachingPackage(decoded,{group:'Destino ficticio',year:p.year});
+   const target=planFor(r.planId),imported=DB.instruments.find(z=>z.planning?.planId===target.id);
+   const copies=DB.items.filter(q=>q.dossierPlanId===target.id),again=importTeachingPackage(decoded,{targetId:target.id});
+   const checked=validateProject(imported,imported.items,imported.documents);
+   return {items:r.items,instruments:r.instruments,unchanged:before===JSON.stringify(decoded),template:decoded.plan.group,group:target.group,copies:copies.length,caseCount:new Set(copies.map(q=>q.caseId)).size,steps:copies.map(q=>q.caseStep),sameDoc:copies.every(q=>q.documents[0]===doc.id),sameSolution:copies.every(q=>q.data.correct===q.caseStep*10),samePhase:copies.every(q=>q.generationPhase==='exam'),valid:checked.err,repeatItems:again.items,repeatInstruments:again.instruments};
+  });
+  assert.equal(share.items,2);assert.equal(share.instruments,1);assert.equal(share.unchanged,true);assert.equal(share.template,'PLANTILLA');assert.equal(share.group,'Destino ficticio');assert.equal(share.copies,2);assert.equal(share.caseCount,1);assert.deepEqual(share.steps,[1,2]);assert.equal(share.sameDoc,true);assert.equal(share.sameSolution,true);assert.equal(share.samePhase,true);assert.deepEqual(share.valid,[]);assert.equal(share.repeatItems,0);assert.equal(share.repeatInstruments,0);
+  console.log('E2E: unidad ZIP importada a otro grupo, expediente y solución conservados, instrumento válido y reimportación sin duplicados.');
   assert.deepEqual(errors,[]);
   console.log('Pruebas de navegador superadas.');
  }finally{await page.screenshot({path:'browser-audit.png',fullPage:true}).catch(()=>{});await browser.close()}
