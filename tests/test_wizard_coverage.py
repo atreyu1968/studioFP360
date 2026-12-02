@@ -11,9 +11,12 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.on('dialog',lambda d:d.accept())
     f=Path(tmp)/'studio.html';shutil.copyfile(root/'index.html',f);p.goto(f.as_uri())
-    p.evaluate("SETTINGS.teacherName='Docente ficticio';go('ai')")
+    p.evaluate("go('ai')")
     p.get_by_role('button',name='Crear unidad con IA',exact=False).click()
     p.evaluate("""()=>{const m=ADG.find(m=>m.moduleCode==='0441'&&catalogueCriteria(m).filter(c=>recommendedTypes(m,c).includes('fields')).length>=2);WIZ.catalogId=m.id;WIZ.group='TEST-ASISTENTE';WIZ.brief='Unidad ficticia, dos CE, cuatro actividades de entrenamiento, cuatro de evaluación y cuatro de examen. Dos actividades por fase al alumno; un intento y penalización 0,5.';WIZ.counts={training:'4',guided:'0',assessment:'4',exam:'4'};wizForm();wizPrepare()}""")
+    assert 'nombre y apellidos del docente' in p.locator('#modalBody').inner_text().lower()
+    assert p.locator('#wizPrompt').count()==0
+    p.evaluate("WIZ.author='Docente ficticio';wizPrepare()")
     assert p.locator('#wizPrompt').count()==1
     proposal=p.evaluate("""()=>{const keys=wizContext().criteria.filter(c=>c.types.includes('fields')).slice(0,2).map(c=>c.key);return {title:'UD de prueba',period:'2',hours:15,criteria:keys,rows:keys.flatMap(key=>['training','assessment','exam'].map(phase=>({key,phase,type:'fields',difficulty:'media',count:2,context:'Datos ficticios'}))),exam:{count:2,minutes:60,penalty:.5},portfolio:{training:2,guided:0,assessment:2},instructions:'Resuelve cada ejercicio.'}}""")
     bad=json.loads(json.dumps(proposal));bad['rows'][0]['key']=proposal['criteria'][1]
