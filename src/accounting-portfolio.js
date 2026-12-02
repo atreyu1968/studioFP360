@@ -41,7 +41,7 @@ function portValidate(d,p,u){
  const items=d.blocks.flatMap(b=>b.rows.map(r=>r.q)),errors=[],seen=new Set(),existing=new Set(DB.items.map(x=>x.id));
  for(const b of d.blocks){if(b.rows.length!==b.count)errors.push('Cantidad incorrecta en '+b.key);if(portCase(b.key)&&b.rows.length){const a=b.rows.map(r=>r.q);errors.push(...caseErrors({id:a[0].caseId,items:a}));if(a.some(q=>!q.caseId||q.caseId!==a[0].caseId))errors.push('Caso dividido');}}
  for(const q of items){errors.push(...validate(q).map(e=>q.title+': '+e),...catalogueResourceErrors(q));if(!portAllowed(p,u,q.type,q.ra+' · '+q.ce))errors.push('CE no compatible: '+q.title);if(existing.has(q.id)||seen.has(q.id))errors.push('ID duplicado: '+q.id);seen.add(q.id)}
- const prompts=new Set(),solutions=new Set();
+ const previous=DB.items.filter(q=>q.moduleCode===p.moduleCode),prompts=new Set(previous.map(q=>norm((q.caseId?q.caseIntro+' ':'')+q.prompt))),solutions=new Set(previous.map(portFingerprint));
  for(const q of items){const sig=norm((q.caseId?q.caseIntro+' ':'')+q.prompt),f=portFingerprint(q);if(prompts.has(sig)||solutions.has(f))errors.push('Actividad repetida: '+q.title);prompts.add(sig);solutions.add(f)}
  const allCase=d.blocks.filter(b=>portCase(b.key)&&b.rows.length);if(allCase.length>1&&allCase[0].seed===allCase[1].seed)errors.push('Casos con misma semilla.');
  if(errors.length)throw Error(errors.slice(0,8).join('\n'));return items
@@ -59,7 +59,7 @@ function portMakeRow(d,b,p,u,index,preferred=null,base=null,difficulty=null){
 function portBuildBlock(d,b,p,u){
  if(!b.count){b.rows=[];return}
  if(portCase(b.key)){
- const used=new Set(d.blocks.filter(x=>x!==b).flatMap(x=>x.rows.map(r=>portFingerprint(r.q))));
+ const used=new Set([...DB.items.filter(q=>q.moduleCode===p.moduleCode),...d.blocks.filter(x=>x!==b).flatMap(x=>x.rows.map(r=>r.q))].map(portFingerprint));
  for(let attempt=0;attempt<100;attempt++){const seed=portNextSeed(d),m=portCaseModel(seed,d,b),id=uid('ciclo'),items=cycleItems(m,p,u,d.author,d.criteria,id),fingerprints=items.map(portFingerprint);
  if(fingerprints.some(f=>used.has(f))||new Set(fingerprints).size!==fingerprints.length)continue;
  b.seed=seed;b.rows=items.map((q,i)=>({q:{...q,portfolioSet:d.id,portfolioBlock:b.key,difficulty:b.difficulty,hints:b.key==='guided'?q.hints:[]},step:m.steps[i],approved:false,revision:1,request:'',history:[]}));return}
