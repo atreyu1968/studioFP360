@@ -1,6 +1,23 @@
 // AED v1: declarative compositions. No executable expressions or markup.
 // Field indices are stable and each field must appear exactly once.
 function aedExampleData(){return {definition:{id:'conciliacion-visual',version:'1.0',name:'Conciliación bancaria visual'},fields:[{label:'Comisión pendiente (€)',kind:'number',correct:15,tolerance:.01},{label:'Ingreso pendiente (€)',kind:'number',correct:100,tolerance:.01},{label:'Saldo ajustado (€)',kind:'number',correct:1085,tolerance:.01},{label:'¿Coinciden los saldos?',kind:'select',options:['Sí','No'],accepted:['Sí']}],blocks:[{kind:'text',title:'Situación de partida',text:'Saldo contable: 1.000 €. Saldo del extracto: 1.085 €. El banco ha registrado un ingreso de 100 € y una comisión de 15 € aún no contabilizados.'},{kind:'table',title:'Extracto bancario',columns:['Concepto','Importe (€)'],rows:[['Ingreso','100'],['Comisión','-15']]},{kind:'form',title:'Ajustes',indices:[0,1]},{kind:'grid',title:'Comprobación',indices:[2,3]}]}}
+function aedFormulaValid(x,fields,depth=0,budget={n:0}){
+ if(!x||typeof x!=='object'||Array.isArray(x)||Object.getPrototypeOf(x)!==Object.prototype||depth>8||++budget.n>64)return false;
+ const k=Object.keys(x);
+ if(k.length===1&&k[0]==='value')return Number.isFinite(x.value)&&Math.abs(x.value)<=1e12;
+ if(k.length===1&&k[0]==='field')return Number.isInteger(x.field)&&x.field>=0&&x.field<fields.length&&fields[x.field]?.kind==='number';
+ if(x.op==='add'||x.op==='sub'||x.op==='mul'||x.op==='div')return k.length===3&&k.includes('op')&&k.includes('left')&&k.includes('right')&&aedFormulaValid(x.left,fields,depth+1,budget)&&aedFormulaValid(x.right,fields,depth+1,budget);
+ if(x.op==='min'||x.op==='max')return k.length===2&&k.includes('op')&&Array.isArray(x.args)&&x.args.length>=2&&x.args.length<=8&&x.args.every(a=>aedFormulaValid(a,fields,depth+1,budget));
+ if(x.op==='round')return k.length===3&&k.includes('op')&&k.includes('value')&&k.includes('decimals')&&Number.isInteger(x.decimals)&&x.decimals>=0&&x.decimals<=4&&aedFormulaValid(x.value,fields,depth+1,budget);
+ return false;
+}
+function aedFormulaShape(x){
+ if(Object.hasOwn(x,'value'))return ['value'];
+ if(Object.hasOwn(x,'field'))return ['field',x.field];
+ if(x.op==='round')return ['round',x.decimals,aedFormulaShape(x.value)];
+ if(x.op==='min'||x.op==='max')return [x.op,x.args.map(aedFormulaShape)];
+ return [x.op,aedFormulaShape(x.left),aedFormulaShape(x.right)];
+}
 function aedErrors(d){
  const e=[],need=(x,m)=>{if(!x)e.push(m)},obj=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype,txt=(x,n=300)=>typeof x==='string'&&x.trim().length>0&&x.length<=n,keys=(x,a)=>obj(x)&&Object.keys(x).every(k=>a.includes(k)),id=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,63}$/.test(x);
  if(!keys(d,['definition','fields','blocks']))return ['AED: solo se admiten definition, fields y blocks.'];
@@ -13,6 +30,9 @@ function aedErrors(d){
   else if(f.kind==='text'||f.kind==='select'){
    const a=f.accepted;need(keys(f,f.kind==='text'?['label','kind','accepted']:['label','kind','options','accepted'])&&Array.isArray(a)&&a.length>0&&a.length<=30&&a.every(x=>txt(x,1000)),'AED: respuestas no válidas: '+f.label);
    if(f.kind==='select')need(Array.isArray(f.options)&&f.options.length>=2&&f.options.length<=30&&f.options.every(x=>txt(x,300))&&new Set(f.options).size===f.options.length&&Array.isArray(a)&&a.every(x=>f.options.includes(x)),'AED: opciones inválidas: '+f.label);
+  }else if(f.kind==='order'){
+   const a=f.items,ids=Array.isArray(a)?a.map(x=>x?.id):[];
+   need(keys(f,['label','kind','items','correct'])&&Array.isArray(a)&&a.length>=2&&a.length<=12&&a.every(x=>keys(x,['id','text'])&&id(x.id)&&txt(x.text,200))&&new Set(ids).size===ids.length&&Array.isArray(f.correct)&&f.correct.length===ids.length&&new Set(f.correct).size===ids.length&&f.correct.every(x=>ids.includes(x)),'AED: secuencia de ordenación no válida: '+f.label);
   }else e.push('AED: componente de respuesta desconocido.');
  }
  if(!Array.isArray(d.blocks)||!d.blocks.length||d.blocks.length>30)return [...e,'AED: entre 1 y 30 bloques.'];
@@ -21,6 +41,7 @@ function aedErrors(d){
   if(!obj(b)||!txt(b.title,150)){e.push('AED: título de bloque obligatorio.');continue}
   if(b.kind==='text')need(keys(b,['kind','title','text'])&&txt(b.text,6000),'AED: bloque de texto no válido.');
   else if(b.kind==='table'){const c=b.columns,r=b.rows;need(keys(b,['kind','title','columns','rows'])&&Array.isArray(c)&&c.length>=1&&c.length<=12&&c.every(x=>txt(x,150))&&Array.isArray(r)&&r.length>=1&&r.length<=100&&r.every(row=>Array.isArray(row)&&row.length===c.length&&row.every(x=>typeof x==='string'&&x.length<=1000)),'AED: tabla de consulta no válida.')}
+  else if(b.kind==='formula')need(keys(b,['kind','title','label','unit','decimals','expression'])&&txt(b.label,150)&&(b.unit===undefined||typeof b.unit==='string'&&b.unit.length<=24)&&(b.decimals===undefined||Number.isInteger(b.decimals)&&b.decimals>=0&&b.decimals<=4)&&aedFormulaValid(b.expression,fs),'AED: fórmula declarativa no válida o referencia a un campo no numérico.');
   else if(b.kind==='form'||b.kind==='grid'){
    if(!keys(b,['kind','title','indices'])||!Array.isArray(b.indices)||!b.indices.length){e.push('AED: bloque de respuesta no válido.');continue}
    for(const i of b.indices){if(!Number.isInteger(i)||i<0||i>=fs.length||seen.has(i))e.push('AED: índice de respuesta ausente, repetido o fuera de rango.');else seen.add(i)}
@@ -31,12 +52,12 @@ function aedErrors(d){
 }
 function aedSpec(){return {title:'Conciliación bancaria visual',prompt:'Consulta el extracto y registra los ajustes necesarios para conciliar el saldo contable.',hints:['Suma el ingreso y resta la comisión al saldo contable.'],feedback:'1.000 + 100 − 15 = 1.085 €. Los saldos coinciden.',data:aedExampleData()}}
 function aedGuide(){return [
- 'AED v1.0 · Definición declarativa de actividades compuestas.',
+ 'AED v1.1 · Definición declarativa de actividades compuestas.',
  'Formato importable: JSON o ZIP AED con aed-definition.json como única fuente de datos. Plantilla AulaFP360 schemaVersion 1.0, kind aulafp360.type-template, type aed. No HTML, CSS, JS, fórmulas ejecutables, URLs ni plugins.',
  'data.definition: id minúsculo con letras, números y guiones, version numérica 1.0 y name. Identifica el diseño y su revisión; cada actividad conserva su propia copia.',
  'data.fields: 1–100 campos con label único. number: correct y tolerance numéricos; text: accepted; select: options y accepted. Corrección parcial: igual peso por campo si partial=true; si false, todo o nada.',
- 'data.blocks: 1–30 bloques ordenados. text: title y text. table: title, columns (textos), rows (filas de textos de longitud idéntica a columns). form y grid: title e indices (posiciones de fields desde 0). Cada campo aparece exactamente una vez.',
- 'Los datos de consulta no deben revelar soluciones. Incluye todos los datos necesarios y verifica los cálculos. Las tablas son de consulta, no hojas de cálculo. No hay arrastre, fórmulas dinámicas, simulador de estados ni pesos por campo en AED v1.',
+ 'data.blocks: 1–30 bloques ordenados. text: title y text. table: title, columns y rows. form y grid: title e indices (posiciones de fields desde 0). formula: title, label, unit opcional, decimals 0–4 y expression AST. Cada campo aparece exactamente una vez en form o grid.',
+ 'Los campos order permiten ordenar pasos arrastrando o usando controles accesibles. Las fórmulas usan solo nodos value, field y operaciones add, sub, mul, div, min, max y round. No admiten código ejecutable, eval, funciones arbitrarias ni referencias circulares. Los resultados se actualizan con las respuestas introducidas.',
  'Ejemplo completo:',JSON.stringify(aedExampleTemplate(),null,2)
  ].join('\n\n')}
 function aedExampleTemplate(){const x=aedSpec();return{schemaVersion:'1.0',kind:'aulafp360.type-template',id:'aed-conciliacion-visual-1-0',name:x.title,description:'Conciliación con tabla de consulta y bloques de respuesta.',type:'aed',version:'1.0',title:x.title,prompt:x.prompt,hints:x.hints,feedback:x.feedback,difficulty:'media',partial:true,data:x.data,editorial:{justification:'Practicar la conciliación',objectives:'Identificar movimientos y ajustar saldos',methodology:'Resolución individual',instructions:'Consulta la tabla y completa los campos',bibliography:'Supuesto ficticio propio'}}}
@@ -65,9 +86,12 @@ function aedPreview(t,back=false){try{
  }catch(e){notify(e.message)}}
 function aedEditor(q){return '<p>Definición AED · '+esc(q.data.definition?.name||'Sin nombre')+'. Puedes editar la definición JSON completa sin cambiar su referencia curricular.</p><label>Definición de interfaz y respuestas<textarea id="aedEditJSON" rows="14">'+esc(JSON.stringify(q.data,null,2))+'</textarea></label><button onclick="aedApplyEdit()">Validar y aplicar cambios AED</button><p class="muted">Aplica los cambios antes de guardar. Cada campo debe estar referenciado una sola vez.</p>'}
 function aedApplyEdit(){try{const data=JSON.parse($('aedEditJSON').value),errors=aedErrors(data);if(errors.length)throw Error(errors.join('; '));edit.data=data;editor();notify('Definición actualizada.')}catch(e){notify(e.message)}}
-function aedCatalogHTML(){const ts=(DB.typeTemplates||[]).filter(t=>t.type==='aed');return '<div class="card"><h2>Diseñador IA · Tipos compuestos AED</h2><p>Crea diseños propios combinando bloques de consulta y respuesta; guárdalos como plantillas reutilizables.</p><div class="row"><button class="primary" onclick="aedStart()">Diseñar tipo de ejercicio con IA</button><button onclick="$(\'aedFile\').click()">Importar AED ZIP</button><button onclick="aedExportZip(aedExampleTemplate())">Descargar ejemplo AED ZIP</button><button onclick="aedPreview(aedExampleTemplate())">Probar conciliación visual</button><button onclick="dl(\'Guia-AED-v1.txt\',aedGuide(),\'text/plain\')">Guía AED</button></div>'+ts.map(t=>'<div class="fileline"><b>'+esc(t.name)+' · v'+esc(t.version)+'</b><button onclick="aedPreview(DB.typeTemplates.find(t=>t.id==='+js(t.id)+'))">Probar diseño</button><button onclick="aedExportZip(DB.typeTemplates.find(t=>t.id==='+js(t.id)+'))">Exportar AED ZIP</button></div>').join('')+'</div>'}
 
-function aedLayout(d){return {definition:[d.definition.id,d.definition.version,d.definition.name],fields:d.fields.map(f=>[f.label,f.kind]),blocks:d.blocks.map(b=>[b.kind,b.title,b.indices||null,b.columns||null])}}
+function aedAdvancedExampleData(){return {definition:{id:'calculo-secuencia',version:'1.1',name:'Cálculo y secuencia de operaciones'},fields:[{label:'Precio unitario (€)',kind:'number',correct:100,tolerance:.01},{label:'Unidades',kind:'number',correct:3,tolerance:0},{label:'Importe total (€)',kind:'number',correct:300,tolerance:.01},{label:'Orden de tramitación',kind:'order',items:[{id:'receive',text:'Recibir el pedido'},{id:'check',text:'Comprobar cantidades'},{id:'record',text:'Registrar la operación'},{id:'archive',text:'Archivar la documentación'}],correct:['receive','check','record','archive']}],blocks:[{kind:'text',title:'Supuesto profesional',text:'Una empresa recibe un pedido de 3 unidades cuyo precio unitario es de 100 €. Calcula el importe total y ordena las actuaciones administrativas.'},{kind:'form',title:'Datos y resolución',indices:[0,1,2,3]},{kind:'formula',title:'Calculadora de comprobación',label:'Importe calculado',unit:'€',decimals:2,expression:{op:'mul',left:{field:0},right:{field:1}}}]}}
+function aedAdvancedExampleTemplate(){const x=aedAdvancedExampleData();return{schemaVersion:'1.0',kind:'aulafp360.type-template',id:'aed-calculo-secuencia-1-1',name:'Cálculo y secuencia de operaciones',description:'Campos numéricos, ordenación por arrastre y fórmula dinámica segura.',type:'aed',version:'1.1',title:'Cálculo y secuencia de operaciones',prompt:'Calcula el importe total y ordena las actuaciones administrativas.',hints:['Multiplica el precio unitario por las unidades.'],feedback:'100 × 3 = 300 €. El proceso es recibir, comprobar, registrar y archivar.',difficulty:'media',partial:true,data:x,editorial:{justification:'Practicar cálculo comercial y procedimiento administrativo',objectives:'Calcular importes y secuenciar tareas',methodology:'Resolución interactiva',instructions:'Completa los campos, observa la fórmula y ordena las actuaciones',bibliography:'Supuesto didáctico ficticio'}}}
+function aedCatalogHTML(){const ts=(DB.typeTemplates||[]).filter(t=>t.type==='aed');return '<div class="card"><h2>Diseñador IA · Tipos compuestos AED</h2><p>Crea diseños propios combinando bloques de consulta y respuesta; guárdalos como plantillas reutilizables.</p><div class="row"><button class="primary" onclick="aedStart()">Diseñar tipo de ejercicio con IA</button><button onclick="$(\'aedFile\').click()">Importar AED ZIP</button><button onclick="aedExportZip(aedExampleTemplate())">Descargar ejemplo AED ZIP</button><button onclick="aedPreview(aedAdvancedExampleTemplate())">Probar fórmula y ordenación</button><button onclick="aedPreview(aedExampleTemplate())">Probar conciliación visual</button><button onclick="dl(\'Guia-AED-v1.txt\',aedGuide(),\'text/plain\')">Guía AED</button></div>'+ts.map(t=>'<div class="fileline"><b>'+esc(t.name)+' · v'+esc(t.version)+'</b><button onclick="aedPreview(DB.typeTemplates.find(t=>t.id==='+js(t.id)+'))">Probar diseño</button><button onclick="aedExportZip(DB.typeTemplates.find(t=>t.id==='+js(t.id)+'))">Exportar AED ZIP</button></div>').join('')+'</div>'}
+
+function aedLayout(d){return {definition:[d.definition.id,d.definition.version,d.definition.name],fields:d.fields.map(f=>[f.label,f.kind,f.kind==='order'?f.items.map(x=>x.id):null]),blocks:d.blocks.map(b=>[b.kind,b.title,b.indices||null,b.columns||null,b.kind==='formula'?aedFormulaShape(b.expression):null])}}
 function aedMatchesLayout(d,reference){return !aedErrors(d).length&&!aedErrors(reference).length&&JSON.stringify(aedLayout(d))===JSON.stringify(aedLayout(reference))}
 function aedAIControls(f){
  if(f.type!=='aed')return '';
