@@ -1,0 +1,48 @@
+name: Auditoría Electron Windows
+on:
+  push:
+    branches:
+      - desarrollo/aed-reconstruccion
+    paths:
+      - 'desktop/**'
+      - 'src/**'
+      - 'tests/desktop-audit.cjs'
+      - 'package*.json'
+      - 'build.py'
+      - '.github/workflows/desktop-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packaged-audit:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python build.py
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Empaquetar aplicación de auditoría sin publicación
+        run: npx electron-builder --win --dir --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Instalar controlador de auditoría
+        run: npm install --prefix "${{ runner.temp }}/studio-audit" --no-audit --no-fund playwright@1.58.2
+      - name: Ejecutar aplicación empaquetada y comprobar almacenamiento
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'studio-audit/node_modules'
+          node tests/desktop-audit.cjs
+      - name: Conservar captura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-audit-windows
+          path: desktop-audit.png
+          if-no-files-found: warn
