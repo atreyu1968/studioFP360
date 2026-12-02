@@ -12,7 +12,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     p.on('dialog',lambda d:d.accept())
     f=Path(tmp)/'studio.html';shutil.copyfile(root/'index.html',f);p.goto(f.as_uri())
     p.evaluate("go('ai')")
-    p.get_by_role('button',name='Crear unidad con IA',exact=False).click()
+    p.get_by_role('button',name='Crear unidad individual',exact=False).click()
     p.evaluate("""()=>{const m=ADG.find(m=>m.moduleCode==='0441'&&catalogueCriteria(m).filter(c=>recommendedTypes(m,c).includes('fields')).length>=2);WIZ.catalogId=m.id;WIZ.group='TEST-ASISTENTE';WIZ.brief='Unidad ficticia, dos CE, cuatro actividades de entrenamiento, cuatro de evaluación y cuatro de examen. Dos actividades por fase al alumno; un intento y penalización 0,5.';WIZ.counts={training:'4',guided:'0',assessment:'4',exam:'4'};wizForm();wizPrepare()}""")
     assert 'nombre y apellidos del docente' in p.locator('#modalBody').inner_text().lower()
     assert p.locator('#wizPrompt').count()==0
