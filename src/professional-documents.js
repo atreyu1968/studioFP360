@@ -198,3 +198,28 @@ function proDossierAccounting(d){
  const totals=ledger.reduce((a,b)=>({debit:a.debit+b.debit,credit:a.credit+b.credit,debitBalance:a.debitBalance+b.debitBalance,creditBalance:a.creditBalance+b.creditBalance}),{debit:0,credit:0,debitBalance:0,creditBalance:0});
  return {steps,ledger,totals,scope:'Movimientos de la operación; no incluye saldos iniciales ni representa un balance completo de empresa.'}
 }
+
+// Convert the validated commercial operation into existing Studio activity types.
+function proDossierSteps(d,selected=['purchase','payment','ledger','trial_balance']){
+ const m=proDossierAccounting(d),allowed=['purchase','payment','ledger','trial_balance'];
+ if(!Array.isArray(selected)||!selected.length||new Set(selected).size!==selected.length||selected.some(k=>!allowed.includes(k)))throw Error('Selecciona actividades contables válidas.');
+ const field=(label,n)=>({label,kind:'number',correct:n/100,tolerance:.01});
+ const names={'400':'Proveedores','4727':'IGIC soportado','572':'Bancos','600':'Compras de mercaderías'};
+ const ledger=m.ledger.flatMap(a=>[['Debe',a.debit],['Haber',a.credit],['Saldo deudor',a.debitBalance],['Saldo acreedor',a.creditBalance]].map(([l,n])=>field(a.account+' · '+names[a.account]+' | '+l,n)));
+ const trial=[...m.ledger.map(a=>({...a,label:a.account+' · '+names[a.account]})),{...m.totals,label:'TOTAL'}].flatMap(a=>[['Sumas Debe',a.debit],['Sumas Haber',a.credit],['Saldo deudor',a.debitBalance],['Saldo acreedor',a.creditBalance]].map(([l,n])=>field(a.label+' | '+l,n)));
+ const steps=[
+ {key:'purchase',type:'journal',...m.steps[0],prompt:'Registra la compra de mercaderías a crédito según la factura '+d.reference+'-FAC. El IGIC facilitado es íntegramente deducible en este supuesto.',feedback:'Registra la base neta en compras y, cuando proceda, el IGIC soportado; reconoce la deuda con el proveedor.'},
+ {key:'payment',type:'journal',...m.steps[1],prompt:'Registra el pago al proveedor de la factura '+d.reference+'-FAC según el justificante de transferencia.',feedback:'Cancela la deuda con proveedores mediante un abono a bancos.'},
+ {key:'ledger',type:'ledger',title:'Libro mayor de la operación',prompt:'Completa las sumas y saldos de las cuentas de la compra y su pago. No incluyas saldos iniciales.',feedback:'Acumula los cargos y abonos de las dos operaciones y calcula su diferencia.',fields:ledger,documentKinds:['invoice','transfer']},
+ {key:'trial_balance',type:'trial_balance',title:'Balance de comprobación de movimientos',prompt:'Elabora el balance parcial de sumas y saldos de la compra y el pago, sin saldos iniciales.',feedback:'Comprueba que las sumas del Debe y Haber coincidan, y que también cuadren las columnas de saldos.',fields:trial,documentKinds:['invoice','transfer']}
+ ];
+ return steps.filter(s=>selected.includes(s.key))
+}
+function proDossierActivities(d,p,u,author,criteria,id,selected,difficulty='media'){
+ if(!author?.trim()||!['baja','media','alta'].includes(difficulty))throw Error('Autoría o dificultad no válida.');
+ const steps=proDossierSteps(d,selected),model={company:d.documents.find(x=>x.kind==='invoice').recipient,month:d.documents.find(x=>x.kind==='invoice').date.slice(0,7),tax:d.documents.find(x=>x.kind==='invoice').fields.igic,steps};
+ for(const step of steps)if(!cycleCompatible(p,u,step.type).includes(criteria[step.type]))throw Error('Selecciona un CE compatible para '+step.title);
+ const activities=cycleItems(model,p,u,author,criteria,id);
+ activities.forEach(q=>{q.caseTitle='Expediente comercial · '+d.reference;q.caseIntro='Empresa compradora ficticia: '+model.company+'. Compra de mercaderías a crédito y pago por transferencia. IGIC íntegramente deducible en el supuesto. Solo movimientos del expediente, sin saldos iniciales.';q.difficulty=difficulty;q.hints=[]});
+ return {activities,steps}
+}
