@@ -81,8 +81,8 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     frame2.get_by_label('Unidades',exact=True).fill('3')
     frame2.get_by_label('Importe total (€)',exact=True).fill('300')
     assert frame2.locator('[data-aed-formula="2"]').inner_text()=='300,00'
-    frame2.evaluate("""()=>{
-      const ol=document.querySelector('[data-aed-sort] ol'),want=['receive','check','record','archive'];
+    frame2.locator('[data-aed-sort]').evaluate("""list=>{
+      const ol=list.querySelector('ol'),want=['receive','check','record','archive'];
       for(let i=0;i<want.length;i++){
         let guard=0;
         while(ol.children[i].dataset.orderId!==want[i]&&guard++<8){
@@ -98,7 +98,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     frame2.locator('[aria-label="Precio unitario (€)"]').fill('100')
     frame2.get_by_role('button',name='Comprobar respuesta',exact=True).click()
     frame2.get_by_role('button',name='Finalizar fase',exact=True).click()
-    assert frame2.evaluate('S.completed && results().grade===10')
+    assert frame2.locator('body').evaluate('()=>S.completed && results().grade===10')
     assert not errors,errors
     print('AED: prompt, validación, ZIP, catálogo, corrección parcial, estructura fija, ordenación accesible y fórmulas dinámicas: OK')
     browser.close()
