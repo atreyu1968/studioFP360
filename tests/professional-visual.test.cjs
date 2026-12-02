@@ -24,3 +24,11 @@ test('rechazo de vencimiento previo',async()=>{await assert.rejects(payment('pro
 test('rechazo de importe cero',async()=>{await assert.rejects(payment('cheque',{importe:0}),/positivo/);});
 test('rechazo de referencias repetidas en remesa',()=>{assert.throws(()=>vm.runInContext("(()=>{const d=proDocExample('remittance','pdf');d.rows.push(d.rows[0].slice());return proDocNormalize(d)})()",context),/referencias únicas/);});
 test('concepto extenso sin pérdida de contenido',async()=>{const p=await payment('receipt',{concepto:'detalle '.repeat(180)+'FIN-DE-CONCEPTO'});assert.match(p,/FIN-DE-CONCEPTO/);});
+
+for(const kind of ['payroll','contract','settlement'])test('documento laboral '+kind,async()=>{
+ const p=await payment(kind);assert.match(p,/^%PDF-1\.4/);assert.match(p,/NO OFICIAL/);assert.match(p,/SIN VALIDEZ LABORAL/);assert.match(p,/%%EOF/);
+});
+test('nómina mantiene resultados pendientes',async()=>{const p=await payment('payroll');assert.match(p,/Total devengado/);assert.match(p,/Total deducciones/);assert.match(p,/a calcular/);});
+test('finiquito rechaza fechas incoherentes',async()=>{await assert.rejects(payment('settlement',{fin:'2026-03-09'}),/finalización/);});
+test('relación de cotización',async()=>{const p=await render('contribution');assert.match(p,/DATOS DE COTIZACI/);assert.match(p,/Base profesional/);});
+test('rechazo de días de cotización inválidos',()=>{assert.throws(()=>vm.runInContext("(()=>{const d=proDocExample('contribution','pdf');d.rows[0][1]=32;return proDocNormalize(d)})()",context),/Días de cotización/);});
