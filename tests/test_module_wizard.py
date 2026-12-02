@@ -73,7 +73,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
       persist();
     }""")
     page.evaluate("genCommit()")
-    page.wait_for_function("DB.generalSets.length===1 && DB.generalDraft.batchIndex===2 && (DB.generalQueue||[]).length===0")
+    page.wait_for_function("(DB.generalSets||[]).length===1 && DB.generalDraft?.batchIndex===2 && (DB.generalQueue||[]).length===0")
     assert page.evaluate("DB.generalSets[0].batchIndex===1 && DB.generalDraft.unitId===DB.plans[0].units[1].id")
     assert not errors,errors
     print('Programación modular: una unidad por RA, distribución personalizada, criterios repetidos entre unidades, validación de cobertura y cola independiente por unidad: OK')
