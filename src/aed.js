@@ -59,13 +59,13 @@ function aedErrors(d){
 }
 function aedSpec(){return {title:'Conciliación bancaria visual',prompt:'Consulta el extracto y registra los ajustes necesarios para conciliar el saldo contable.',hints:['Suma el ingreso y resta la comisión al saldo contable.'],feedback:'1.000 + 100 − 15 = 1.085 €. Los saldos coinciden.',data:aedExampleData()}}
 function aedGuide(){return [
- 'AED v1.1 · Definición declarativa de actividades compuestas.',
+ 'AED v1.2 · Definición declarativa de actividades compuestas.',
  'Formato importable: JSON o ZIP AED con aed-definition.json como única fuente de datos. Plantilla AulaFP360 schemaVersion 1.0, kind aulafp360.type-template, type aed. No HTML, CSS, JS, fórmulas ejecutables, URLs ni plugins.',
  'data.definition: id minúsculo con letras, números y guiones, version numérica 1.0 y name. Identifica el diseño y su revisión; cada actividad conserva su propia copia.',
  'data.fields: 1–100 campos con label único. number: correct y tolerance numéricos; text: accepted; select: options y accepted. Corrección parcial: igual peso por campo si partial=true; si false, todo o nada.',
  'data.blocks: 1–30 bloques ordenados. text: title y text. table: title, columns y rows. form y grid: title e indices. document: title, datos de cabecera opcionales, columns, rows e indices de campos que se cumplimentan sobre un documento visual. formula: title, label, unit opcional, decimals 0–4 y expression AST. Cada campo aparece exactamente una vez en form, grid o document.',
  'Los campos order permiten ordenar pasos arrastrando o usando controles accesibles. Los bloques document presentan un documento mercantil imprimible con campos integrados. Las fórmulas usan solo nodos value, field y operaciones add, sub, mul, div, min, max y round. No admiten código ejecutable, eval, funciones arbitrarias ni referencias circulares. Los resultados se actualizan con las respuestas introducidas.',
- 'Ejemplo completo:',JSON.stringify(aedExampleTemplate(),null,2)
+ 'Ejemplo completo · Conciliación bancaria:',JSON.stringify(aedExampleTemplate(),null,2),'Ejemplo AED 1.2 · Documento visual cumplimentable:',JSON.stringify(aedDocumentExampleTemplate(),null,2)
  ].join('\n\n')}
 function aedExampleTemplate(){const x=aedSpec();return{schemaVersion:'1.0',kind:'aulafp360.type-template',id:'aed-conciliacion-visual-1-0',name:x.title,description:'Conciliación con tabla de consulta y bloques de respuesta.',type:'aed',version:'1.0',title:x.title,prompt:x.prompt,hints:x.hints,feedback:x.feedback,difficulty:'media',partial:true,data:x.data,editorial:{justification:'Practicar la conciliación',objectives:'Identificar movimientos y ajustar saldos',methodology:'Resolución individual',instructions:'Consulta la tabla y completa los campos',bibliography:'Supuesto ficticio propio'}}}
 let AED={brief:'',prompt:'',raw:'',error:'',candidate:null,busy:false};
