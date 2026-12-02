@@ -1,0 +1,25 @@
+name: Prueba Electron real
+on:
+  push:
+    branches: ['mejora/**']
+    paths:
+      - 'desktop/smoke.cjs'
+      - '.github/workflows/electron-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python build.py
+      - run: npm install --no-audit --no-fund
+      - name: Ejecutar aplicación con perfil temporal
+        run: xvfb-run -a ./node_modules/.bin/electron --no-sandbox desktop/smoke.cjs
