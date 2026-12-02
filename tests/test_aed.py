@@ -153,6 +153,19 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     frame4.get_by_role('button',name='Finalizar fase',exact=True).click()
     assert frame4.locator('body').evaluate('()=>S.completed && results().grade===10')
     # AED 1.4: weighted scoring and protected assessment/export.
+    # Visual editing works without changing JSON manually; invalid totals do not modify the draft.
+    p.evaluate("edit={...newItem('aed'),partial:false};editor()")
+    for i,w in enumerate([20,20,50,10]):
+        p.locator('[data-aed-weight="'+str(i)+'"]').fill(str(w))
+    assert p.locator('#aedWeightTotal').inner_text()=='100 %'
+    p.get_by_role('button',name='Aplicar ponderación',exact=True).click()
+    assert p.evaluate("edit.partial && same(edit.data.weights,[20,20,50,10])")
+    p.locator('[data-aed-weight="0"]').fill('21')
+    assert p.locator('#aedWeightTotal').inner_text()=='101 %'
+    p.get_by_role('button',name='Aplicar ponderación',exact=True).click()
+    assert p.evaluate("same(edit.data.weights,[20,20,50,10])")
+    p.get_by_role('button',name='Restablecer pesos iguales',exact=True).click()
+    assert p.evaluate("edit.partial && !Object.hasOwn(edit.data,'weights')")
     weighted=p.evaluate("aedWeightedExampleTemplate()")
     assert p.evaluate("(t)=>aedTests(t).every(x=>Math.abs(x.expected-x.actual)<1e-9)",weighted)
     assert p.evaluate("(t)=>assessFraction(t,['15','100','0','Sí'])===.5 && assessFraction(t,['','','1085',''])===.5 && assessFraction({...t,partial:false},['15','100','0','Sí'])===0",weighted)
@@ -198,6 +211,22 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     assert learner.locator('[data-aed-scenario-feedback="0"]').inner_text()==''
     learner.get_by_label('¿Se ha registrado el pedido?',exact=True).select_option('Sí')
     assert learner.locator('[data-aed-scenario-feedback="0"]').inner_text()==''
+    learner.close()
+    # Formula display is unavailable in assessment, even if a template contains the formula.
+    formula_html=p.evaluate("""(t)=>{
+      const q={...newItem('aed'),...t,id:'aed-formula-test',moduleCode:'0441',moduleName:'Técnica Contable',ra:'RA2',ce:'CE2.a',documents:[]};
+      const st={...newStage('assessment'),pool:[q.id],count:1,hints:false,showSolutions:false};
+      const cfg={...clone(BASE.project),coverageVersion:0,stageCoverageVersion:0,curriculum:null,planning:null,primaryRAs:[],kind:'portfolio',supervised:false,title:'Evaluación AED fórmula',stages:[st]};
+      return runtimeHTML(build(cfg,[q],[]),'offline');
+    }""",advanced)
+    path=Path(tmp)/'formula-assessment.html';path.write_text(formula_html,encoding='utf-8')
+    learner=ctx.new_page();learner.on('pageerror',lambda e: errors.append(str(e)));learner.goto(path.as_uri())
+    learner.locator('#student').fill('Alumno fórmula');learner.locator('#studentId').fill('DEMO-07');learner.locator('#group').fill('DEMO')
+    learner.get_by_role('button',name='Comenzar',exact=True).click()
+    assert learner.locator('[data-aed-formula]').count()==0
+    learner.get_by_label('Precio unitario (€)',exact=True).fill('100')
+    learner.get_by_label('Unidades',exact=True).fill('3')
+    assert learner.locator('[data-aed-formula]').count()==0
     learner.close()
     assert not errors,errors
     print('AED: prompt, validación, ZIP, catálogo, corrección parcial, estructura fija, ordenación accesible, fórmulas dinámicas documentos visuales, simuladores secuenciales, ponderación y evaluación sin ayudas: OK')
