@@ -32,3 +32,11 @@ test('nómina mantiene resultados pendientes',async()=>{const p=await payment('p
 test('finiquito rechaza fechas incoherentes',async()=>{await assert.rejects(payment('settlement',{fin:'2026-03-09'}),/finalización/);});
 test('relación de cotización',async()=>{const p=await render('contribution');assert.match(p,/DATOS DE COTIZACI/);assert.match(p,/Base profesional/);});
 test('rechazo de días de cotización inválidos',()=>{assert.throws(()=>vm.runInContext("(()=>{const d=proDocExample('contribution','pdf');d.rows[0][1]=32;return proDocNormalize(d)})()",context),/Días de cotización/);});
+
+for(const kind of ['igic_return','withholding_return','corporation_tax','corrective_invoice','advance_invoice'])test('documento fiscal '+kind,async()=>{
+ const p=await payment(kind);assert.match(p,/^%PDF-1\.4/);assert.match(p,/NO ES UN MODELO OFICIAL/);assert.match(p,/SIN VALIDEZ FISCAL/);assert.match(p,/A CALCULAR/);assert.match(p,/%%EOF/);
+});
+test('IGIC: clase no admitida',()=>{assert.throws(()=>vm.runInContext("(()=>{const d=proDocExample('igic_return','pdf');d.rows[0][1]='desconocido';return proDocNormalize(d)})()",context),/Clase IGIC/);});
+test('IGIC: paginación de operaciones',async()=>{const p=await render('igic_return',60);assert.ok(Number(p.match(/\/Count (\d+)/)[1])>1);assert.match(p,/OPERACI.N 60/);assert.match(p,/Total cuotas repercutidas/);});
+test('rectificativa: fecha original posterior',async()=>{await assert.rejects(payment('corrective_invoice',{fechaOriginal:'2026-03-11'}),/rectificación/);});
+test('anticipo: base positiva',async()=>{await assert.rejects(payment('advance_invoice',{base:0}),/positiva/);});
