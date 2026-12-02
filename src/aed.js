@@ -1,0 +1,68 @@
+// AED v1: declarative compositions. No executable expressions or markup.
+// Field indices are stable and each field must appear exactly once.
+function aedExampleData(){return {definition:{id:'conciliacion-visual',version:'1.0',name:'Conciliación bancaria visual'},fields:[{label:'Comisión pendiente (€)',kind:'number',correct:15,tolerance:.01},{label:'Ingreso pendiente (€)',kind:'number',correct:100,tolerance:.01},{label:'Saldo ajustado (€)',kind:'number',correct:1085,tolerance:.01},{label:'¿Coinciden los saldos?',kind:'select',options:['Sí','No'],accepted:['Sí']}],blocks:[{kind:'text',title:'Situación de partida',text:'Saldo contable: 1.000 €. Saldo del extracto: 1.085 €. El banco ha registrado un ingreso de 100 € y una comisión de 15 € aún no contabilizados.'},{kind:'table',title:'Extracto bancario',columns:['Concepto','Importe (€)'],rows:[['Ingreso','100'],['Comisión','-15']]},{kind:'form',title:'Ajustes',indices:[0,1]},{kind:'grid',title:'Comprobación',indices:[2,3]}]}}
+function aedErrors(d){
+ const e=[],need=(x,m)=>{if(!x)e.push(m)},obj=x=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype,txt=(x,n=300)=>typeof x==='string'&&x.trim().length>0&&x.length<=n,keys=(x,a)=>obj(x)&&Object.keys(x).every(k=>a.includes(k)),id=x=>typeof x==='string'&&/^[a-z][a-z0-9-]{0,63}$/.test(x);
+ if(!keys(d,['definition','fields','blocks']))return ['AED: solo se admiten definition, fields y blocks.'];
+ const def=d.definition;need(keys(def,['id','version','name'])&&id(def.id)&&txt(def.name,120)&&typeof def.version==='string'&&/^[0-9]+\.[0-9]+(?:\.[0-9]+)?$/.test(def.version),'AED: identificación o versión inválida.');
+ const fs=d.fields; if(!Array.isArray(fs)||fs.length<1||fs.length>100)return [...e,'AED: requiere entre 1 y 100 campos.'];
+ const labels=new Set();
+ for(const f of fs){
+  if(!obj(f)||!txt(f.label,200)||labels.has(f.label)){e.push('AED: etiquetas de campo únicas y no vacías.');continue}labels.add(f.label);
+  if(f.kind==='number')need(keys(f,['label','kind','correct','tolerance'])&&Number.isFinite(f.correct)&&Number.isFinite(f.tolerance)&&f.tolerance>=0,'AED: número o tolerancia inválidos: '+f.label);
+  else if(f.kind==='text'||f.kind==='select'){
+   const a=f.accepted;need(keys(f,f.kind==='text'?['label','kind','accepted']:['label','kind','options','accepted'])&&Array.isArray(a)&&a.length>0&&a.length<=30&&a.every(x=>txt(x,1000)),'AED: respuestas no válidas: '+f.label);
+   if(f.kind==='select')need(Array.isArray(f.options)&&f.options.length>=2&&f.options.length<=30&&f.options.every(x=>txt(x,300))&&new Set(f.options).size===f.options.length&&Array.isArray(a)&&a.every(x=>f.options.includes(x)),'AED: opciones inválidas: '+f.label);
+  }else e.push('AED: componente de respuesta desconocido.');
+ }
+ if(!Array.isArray(d.blocks)||!d.blocks.length||d.blocks.length>30)return [...e,'AED: entre 1 y 30 bloques.'];
+ const seen=new Set();
+ for(const b of d.blocks){
+  if(!obj(b)||!txt(b.title,150)){e.push('AED: título de bloque obligatorio.');continue}
+  if(b.kind==='text')need(keys(b,['kind','title','text'])&&txt(b.text,6000),'AED: bloque de texto no válido.');
+  else if(b.kind==='table'){const c=b.columns,r=b.rows;need(keys(b,['kind','title','columns','rows'])&&Array.isArray(c)&&c.length>=1&&c.length<=12&&c.every(x=>txt(x,150))&&Array.isArray(r)&&r.length>=1&&r.length<=100&&r.every(row=>Array.isArray(row)&&row.length===c.length&&row.every(x=>typeof x==='string'&&x.length<=1000)),'AED: tabla de consulta no válida.')}
+  else if(b.kind==='form'||b.kind==='grid'){
+   if(!keys(b,['kind','title','indices'])||!Array.isArray(b.indices)||!b.indices.length){e.push('AED: bloque de respuesta no válido.');continue}
+   for(const i of b.indices){if(!Number.isInteger(i)||i<0||i>=fs.length||seen.has(i))e.push('AED: índice de respuesta ausente, repetido o fuera de rango.');else seen.add(i)}
+  }else e.push('AED: bloque no admitido: '+String(b.kind));
+ }
+ need(seen.size===fs.length,'AED: todos los campos deben aparecer una sola vez en form o grid.');
+ return e;
+}
+function aedSpec(){return {title:'Conciliación bancaria visual',prompt:'Consulta el extracto y registra los ajustes necesarios para conciliar el saldo contable.',hints:['Suma el ingreso y resta la comisión al saldo contable.'],feedback:'1.000 + 100 − 15 = 1.085 €. Los saldos coinciden.',data:aedExampleData()}}
+function aedGuide(){return [
+ 'AED v1.0 · Definición declarativa de actividades compuestas.',
+ 'Formato importable: plantilla AulaFP360 schemaVersion 1.0, kind aulafp360.type-template, type aed. No HTML, CSS, JS, fórmulas ejecutables, URLs ni plugins.',
+ 'data.definition: id minúsculo con letras, números y guiones, version numérica 1.0 y name. Identifica el diseño y su revisión; cada actividad conserva su propia copia.',
+ 'data.fields: 1–100 campos con label único. number: correct y tolerance numéricos; text: accepted; select: options y accepted. Corrección parcial: igual peso por campo si partial=true; si false, todo o nada.',
+ 'data.blocks: 1–30 bloques ordenados. text: title y text. table: title, columns (textos), rows (filas de textos de longitud idéntica a columns). form y grid: title e indices (posiciones de fields desde 0). Cada campo aparece exactamente una vez.',
+ 'Los datos de consulta no deben revelar soluciones. Incluye todos los datos necesarios y verifica los cálculos. Las tablas son de consulta, no hojas de cálculo. No hay arrastre, fórmulas dinámicas, simulador de estados ni pesos por campo en AED v1.',
+ 'Ejemplo completo:',JSON.stringify(aedExampleTemplate(),null,2)
+ ].join('\n\n')}
+function aedExampleTemplate(){const x=aedSpec();return{schemaVersion:'1.0',kind:'aulafp360.type-template',id:'aed-conciliacion-visual-1-0',name:x.title,description:'Conciliación con tabla de consulta y bloques de respuesta.',type:'aed',version:'1.0',title:x.title,prompt:x.prompt,hints:x.hints,feedback:x.feedback,difficulty:'media',partial:true,data:x.data,editorial:{justification:'Practicar la conciliación',objectives:'Identificar movimientos y ajustar saldos',methodology:'Resolución individual',instructions:'Consulta la tabla y completa los campos',bibliography:'Supuesto ficticio propio'}}}
+let AED={brief:'',prompt:'',raw:'',error:'',candidate:null,busy:false};
+function aedStart(){AED={brief:'',prompt:'',raw:'',error:'',candidate:null,busy:false};aedDesigner()}
+function aedMakePrompt(){
+ const brief=$('aedBrief').value.trim();AED.brief=brief;AED.candidate=null;
+ if(!brief||brief.length>6000){AED.error='Describe el tipo de ejercicio (1–6.000 caracteres).';aedDesigner();return}
+ AED.prompt='Diseña un nuevo tipo de ejercicio compuesto para FP en castellano de España. Devuelve exclusivamente una plantilla JSON válida, sin Markdown. Diseña un caso completo con datos ficticios suficientes, solución comprobada, pistas y retroalimentación. Usa IGIC cuando proceda. No inventes normativa. Elige un id único y un nombre propio. No incluyas código ni campos ajenos.\\n'+aedGuide()+'\\nENCARGO DOCENTE: '+brief;
+ AED.error='';AED.raw='';aedDesigner()
+}
+function aedDesigner(){
+ const a=AED;
+ modal('Diseñador IA · Tipos de ejercicio AED','<p>Describe una interacción compuesta. Puedes combinar texto, tablas de consulta, formularios y rejillas de respuesta numérica, textual o selección.</p>'+(a.error?'<div class="notice bad">'+esc(a.error)+'</div>':'')+'<label>Instrucciones<textarea id="aedBrief" rows="5" maxlength="6000">'+esc(a.brief)+'</textarea></label><button class="primary" onclick="aedMakePrompt()" '+(a.busy?'disabled':'')+'>Preparar prompt AED</button>'+(a.prompt?'<label>Prompt generado<textarea id="aedPrompt" readonly rows="6">'+esc(a.prompt)+'</textarea></label><div class="row"><button onclick="aedCopy()">Copiar prompt</button><button onclick="dl(\'prompt-aed.txt\',AED.prompt,\'text/plain\')">Descargar prompt</button><button onclick="aedAPI()" '+(a.busy||!window.studioDesktop?.generate?'disabled':'')+'>Generar con API</button></div><label>Respuesta JSON<textarea id="aedRaw" rows="9" oninput="AED.raw=this.value;AED.candidate=null">'+esc(a.raw)+'</textarea></label><button class="primary" onclick="aedValidateCandidate()" '+(a.busy?'disabled':'')+'>Validar definición</button>':'')+(a.candidate?'<div class="notice ok"><b>'+esc(a.candidate.name)+'</b><p>Esquema compatible. Prueba la interacción y comprueba la solución antes de incorporar.</p><div class="row"><button onclick="aedPreview(AED.candidate,true)">Probar ejemplo</button><button onclick="aedSave()">Incorporar al catálogo</button><button onclick="dl(safeName(AED.candidate.id)+\'.json\',JSON.stringify(AED.candidate,null,2))">Descargar definición JSON</button></div></div>':'')+'<p class="muted">En HTML utiliza una IA externa. En escritorio, la API configurada. La validación no certifica que los cálculos ni la adecuación curricular sean correctos.</p>');
+}
+async function aedCopy(){try{await navigator.clipboard.writeText(AED.prompt);notify('Prompt copiado.')}catch{$('aedPrompt').select();notify('Pulsa Ctrl+C o Cmd+C.')}}
+async function aedAPI(){if(AED.busy||!window.studioDesktop?.generate)return;if(!confirm('¿Enviar el encargo al proveedor configurado? No incluyas información personal o reservada. Puede tener coste.'))return;const a=AED;a.busy=true;aedDesigner();try{const r=await window.studioDesktop.generate({prompt:a.prompt});if(AED!==a)return;a.raw=r.content; aedValidateCandidate()}catch(e){a.error=e.message}finally{a.busy=false;if(AED===a)aedDesigner()}}
+function aedValidateCandidate(){const a=AED;try{const t=generationDecodeJSON(a.raw);if(t.type!=='aed')throw Error('La respuesta debe tener type aed.');a.candidate=typeTemplateNormalize(t);a.error=''}catch(e){a.candidate=null;a.error=e.message}aedDesigner()}
+function aedSave(){try{const t=typeTemplateNormalize(AED.candidate);const r=importTypeTemplates(t);if(r.errors.length)throw Error(r.errors.join('; '));$('modal').close();go('typeTemplates');notify(r.added.length?'Diseño AED incorporado.':'El diseño ya estaba incorporado.')}catch(e){AED.error=e.message;aedDesigner()}}
+function aedPreview(t,back=false){try{
+ t=typeTemplateNormalize(t);if(t.type!=='aed')throw Error('Selecciona una definición AED.');
+ const q={...newItem('aed'),...Object.fromEntries(['title','prompt','hints','feedback','partial','difficulty','data'].map(k=>[k,clone(t[k])])),moduleCode:'0441',moduleName:'Demostración AED',ra:'RA-DEMO',ce:'CE-DEMO'};
+ const p={...clone(BASE.project),coverageVersion:0,stageCoverageVersion:0,curriculum:null,planning:null,primaryRAs:[],kind:'portfolio',supervised:false,moduleCode:q.moduleCode,moduleName:q.moduleName,title:t.name,stages:[{...newStage('assessment'),pool:[q.id],count:1,hints:true,showSolutions:true}]};
+ const pack=build(p,[q],[]);
+ modal('Prueba AED · '+t.name,(back?'<button onclick="aedDesigner()">Volver al diseñador</button>':'')+'<details><summary>Solución docente</summary><pre style="white-space:pre-wrap">'+esc(editorialSolution(q))+'</pre></details><iframe title="Ejemplo AED" sandbox="allow-scripts allow-downloads allow-modals" style="width:100%;height:65vh;border:0" srcdoc="'+esc(runtimeHTML(pack,'offline'))+'"></iframe>');
+ }catch(e){notify(e.message)}}
+function aedEditor(q){return '<p>Definición AED · '+esc(q.data.definition?.name||'Sin nombre')+'. Puedes editar la definición JSON completa sin cambiar su referencia curricular.</p><label>Definición de interfaz y respuestas<textarea id="aedEditJSON" rows="14">'+esc(JSON.stringify(q.data,null,2))+'</textarea></label><button onclick="aedApplyEdit()">Validar y aplicar cambios AED</button><p class="muted">Aplica los cambios antes de guardar. Cada campo debe estar referenciado una sola vez.</p>'}
+function aedApplyEdit(){try{const data=JSON.parse($('aedEditJSON').value),errors=aedErrors(data);if(errors.length)throw Error(errors.join('; '));edit.data=data;editor();notify('Definición actualizada.')}catch(e){notify(e.message)}}
+function aedCatalogHTML(){const ts=(DB.typeTemplates||[]).filter(t=>t.type==='aed');return '<div class="card"><h2>Diseñador IA · Tipos compuestos AED</h2><p>Crea diseños propios combinando bloques de consulta y respuesta; guárdalos como plantillas reutilizables.</p><div class="row"><button class="primary" onclick="aedStart()">Diseñar tipo de ejercicio con IA</button><button onclick="aedPreview(aedExampleTemplate())">Probar conciliación visual</button><button onclick="dl(\'Guia-AED-v1.txt\',aedGuide(),\'text/plain\')">Guía AED</button></div>'+ts.map(t=>'<div class="fileline"><b>'+esc(t.name)+' · v'+esc(t.version)+'</b><button onclick="aedPreview(DB.typeTemplates.find(t=>t.id==='+js(t.id)+'))">Probar diseño</button></div>').join('')+'</div>'}
