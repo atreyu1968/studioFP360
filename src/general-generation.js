@@ -176,3 +176,110 @@ function genEditRow(id){try{if(genBusy)return;const d=genDraft(),{p,u}=genPlan(d
 function genEditRowSave(id){try{if(genBusy)return;const d=clone(genDraft()),{p,u}=genPlan(d),r=d.rows.find(x=>x.id===id);if(!r||r.items.length)throw Error('Fila no editable.');const old=r.count;Object.assign(r,{key:$('genKey').value,type:$('genType').value,phase:$('genPhase').value,difficulty:$('genDifficulty').value,count:Number($('genCount').value),context:$('genContext').value.trim(),proKind:$('genProKind').value,proFormat:$('genProFormat').value,documents:[...document.querySelectorAll('[data-gen-doc]:checked')].map(x=>x.dataset.genDoc)});genRowValid(d,r,p,u);if(genTotal(d)>GEN_MAX)throw Error('Supera 500 actividades.');r.history=[...(r.history||[]),{at:new Date().toISOString(),reason:'Edición de fila antes de generar',previous:old,count:r.count}];DB.generalDraft=d;persist();genReview(id)}catch(e){notify(e.message)}}
 
 function genProFormat(kind){$('genProFormat').innerHTML=kind&&Object.hasOwn(PRO_DOCS,kind)?proDocFormatOptions(kind):'<option value="">—</option>'}
+
+// Guided authoring: the AI proposes a bounded blueprint; only Studio writes
+// curricular records, draft rows and instrument settings after teacher review.
+let WIZ=null,wizBusy=false;
+function wizStart(mode='unit'){
+ if(genBusy||wizBusy){notify('Hay una generación en curso.');return}
+ const plans=DB.plans.filter(p=>planValid(p)&&p.curriculum.catalogId);
+ WIZ={mode,planId:plans[0]?.id||'',unitId:'',catalogId:plans[0]?.curriculum.catalogId||'',group:plans[0]?.group||'',year:plans[0]?.year||'2026-2027',author:SETTINGS.teacherName||'',license:'CC BY-SA 4.0',brief:'',counts:{training:'',guided:'',assessment:'',exam:''},proposal:null,prompt:'',raw:'',confirmed:false};
+ wizForm();
+}
+function wizPlan(){return planFor(WIZ?.planId)}
+function wizModule(){return catalogueById(wizPlan()?.curriculum.catalogId||WIZ?.catalogId)}
+function wizSelectPlan(id){WIZ.planId=id;WIZ.unitId='';const p=wizPlan();if(p){WIZ.catalogId=p.curriculum.catalogId;WIZ.group=p.group;WIZ.year=p.year}WIZ.confirmed=false;WIZ.proposal=null;wizForm()}
+function wizForm(){
+ const w=WIZ,p=wizPlan(),m=wizModule(),plans=DB.plans.filter(p=>planValid(p)&&p.curriculum.catalogId);
+ const bind=(key)=>'oninput="WIZ.'+key+'=this.value"';
+ modal(w.mode==='exam'?'Asistente IA · Prueba objetiva':'Asistente IA · Unidad didáctica completa',
+ '<p><b>Paso 1 de 3 · Describe lo que necesitas.</b> Elige el módulo y escribe el encargo en lenguaje natural. No necesitas construir manualmente la matriz de actividades.</p>'+
+ '<label>Programación<select onchange="wizSelectPlan(this.value)"><option value="">Nueva programación</option>'+plans.map(x=>'<option value="'+esc(x.id)+'" '+(w.planId===x.id?'selected':'')+'>'+esc(x.moduleName+' · '+x.group+' · '+x.year)+'</option>').join('')+'</select></label>'+
+ (p?'<label>Unidad de referencia<select onchange="WIZ.unitId=this.value;WIZ.proposal=null"><option value="">Crear nueva unidad a partir de las instrucciones</option>'+p.units.map(u=>'<option value="'+esc(u.id)+'" '+(w.unitId===u.id?'selected':'')+'>'+esc(u.title)+'</option>').join('')+'</select></label>':'<label>Módulo y ciclo<select onchange="WIZ.catalogId=this.value;WIZ.confirmed=false;wizForm()">'+catalogueOptions(w.catalogId)+'</select></label><div class="grid"><label>Grupo<input '+bind('group')+' value="'+esc(w.group)+'"></label><label>Curso académico<input '+bind('year')+' value="'+esc(w.year)+'"></label></div>')+
+ '<label>Instrucciones para la IA<textarea rows="6" maxlength="6000" '+bind('brief')+' placeholder="Ej.: UD 3, 25 horas, RA2.a–RA2.i, compras y ventas con IGIC 7 %, 100 actividades de portafolio, prueba de 100 preguntas de un banco de 300, un intento y penalización 0,5.">'+esc(w.brief)+'</textarea></label>'+
+ '<details><summary>Opcional · Fijar cantidades exactas y autoría</summary><div class="grid">'+Object.entries(GEN_PHASES).filter(([k])=>w.mode!=='exam'||k==='exam').map(([k,v])=>'<label>'+esc(v)+' · tamaño del banco<input type="number" min="0" max="500" step="1" value="'+esc(w.counts[k])+'" placeholder="Según instrucciones" oninput="WIZ.counts['+js(k)+']=this.value"></label>').join('')+'<label>Autoría<input '+bind('author')+' value="'+esc(w.author)+'"></label><label>Licencia<select onchange="WIZ.license=this.value">'+Object.keys(LICENSES).filter(k=>k!=='Otra acordada con la entidad editora').map(k=>'<option '+(k===w.license?'selected':'')+'>'+esc(k)+'</option>').join('')+'</select></label></div></details>'+
+ (m?'<details><summary>Currículo aplicable · '+catalogueCriteria(m).length+' CE</summary><div class="stageList">'+catalogueCriteria(m).map(c=>'<p><b>'+esc(c.ra+' · '+c.ce)+'</b> '+esc(c.description)+'</p>').join('')+'</div></details>':'')+
+ '<p class="muted">Solo datos ficticios o públicos. La IA propone; el docente valida el currículo y el contenido. No se publica automáticamente.</p><button class="primary" onclick="wizPrepare()">Preparar propuesta</button>');
+}
+function wizContext(){
+ const w=WIZ,p=wizPlan(),m=wizModule(),u=p?.units.find(x=>x.id===w.unitId);
+ if(!m||!string(w.group)||!/^\d{4}-\d{4}$/.test(w.year)||Number(w.year.slice(5))!==Number(w.year.slice(0,4))+1||!string(w.author)||w.author.length>200||!string(w.brief)||w.brief.length>6000)throw Error('Selecciona módulo, grupo, curso, autoría e instrucciones. La autoría se puede guardar en Configuración.');
+ const c=catalogueSnapshot(m);if(!curriculumValid(c,m.moduleCode))throw Error('Currículo del catálogo no válido.');
+ const criteria=c.criteria.filter(x=>!u||u.criteria.includes(planKey(x))).map(x=>({key:planKey(x),description:x.description,types:recommendedTypes(m,x)}));
+ const counts={};for(const k of Object.keys(GEN_PHASES)){if(w.mode==='exam'&&k!=='exam'){counts[k]=0;continue}if(w.counts[k]!==''){const n=Number(w.counts[k]);if(!Number.isInteger(n)||n<0||n>GEN_MAX)throw Error('Cantidad no válida: '+GEN_PHASES[k]);counts[k]=n}}
+ if(Object.values(counts).reduce((a,b)=>a+b,0)>GEN_MAX)throw Error('El máximo total por borrador es '+GEN_MAX+'.');
+ return {m,p,u,c,criteria,counts};
+}
+function wizPrepare(){try{
+ const w=WIZ,x=wizContext(),schema={title:'Nombre de unidad',period:'1',hours:20,criteria:[x.criteria[0]?.key],rows:[{key:x.criteria[0]?.key,phase:w.mode==='exam'?'exam':'assessment',type:x.criteria[0]?.types[0],difficulty:'media',count:10,context:'Condiciones concretas de generación'}],exam:{count:10,minutes:60,penalty:0.5},portfolio:{training:0,guided:0,assessment:10},instructions:'Instrucciones al alumnado'};
+ w.prompt=['Diseña un plan de producción para Formación Profesional. NO generes las preguntas aún. Devuelve exclusivamente un objeto JSON según la plantilla.','Modo: '+(w.mode==='exam'?'prueba objetiva independiente (solo filas exam)':'unidad completa: entrenamiento, guiada, portafolio evaluable y prueba objetiva independiente'),'Usa solo claves RA · CE y tipos autorizados. No inventes currículo. Para cada CE elegido incluye al menos una actividad evaluable por instrumento solicitado. Cada fila tiene count entero de 1 a 100 y dificultad baja/media/alta. Suma de filas máximo 500. Los tamaños de banco fijados por el profesor son exactos. Divide filas de más de 100. Evita repetir combinación de CE, fase, tipo y dificultad salvo que sea necesario por el límite.','exam.count es cantidad que resolverá el alumno, no tamaño del banco. Debe ser al menos número de CE y no superar el banco de examen; minutes 0–600, penalty 0–1, un intento. portfolio indica cantidades a resolver por fase, cada una no mayor que el banco de esa fase; assessment debe cubrir todos los CE. Si no se solicita una fase, usa 0 y no crees filas. Mantén unidad existente si se facilita. No declares derechos ni inventes legislación.','DATOS: '+JSON.stringify({module:x.m.moduleName,existingUnit:x.u||null,allowedCriteria:x.criteria,counts:x.counts,brief:w.brief}),'PLANTILLA: '+JSON.stringify(schema)].join('\n');
+ w.proposal=null;wizResponse();
+ }catch(e){notify(e.message)}}
+function wizResponse(){
+ const w=WIZ;modal('Asistente IA · Propuesta','<p><b>Paso 2 de 3 · Obtener una propuesta.</b> Studio enviará solo el encargo y el currículo autorizado; no datos del alumnado.</p><label>Prompt generado<textarea id="wizPrompt" rows="8" readonly>'+esc(w.prompt)+'</textarea></label><div class="row"><button onclick="wizCopy()">Copiar prompt</button><button onclick="dl(\'propuesta-unidad.txt\',WIZ.prompt,\'text/plain\')">Descargar prompt</button><button class="primary" id="wizRun" onclick="wizAPI()" '+(window.studioDesktop?.generate&&!wizBusy?'':'disabled')+'>Generar propuesta con IA</button></div><label>Respuesta de la IA (JSON)<textarea id="wizRaw" rows="9" oninput="WIZ.raw=this.value">'+esc(w.raw)+'</textarea></label><div class="row"><button class="primary" onclick="wizParse()">Validar propuesta</button><button onclick="wizForm()">Volver a instrucciones</button></div><p class="muted">En HTML copia el prompt a tu IA y pega su respuesta. En escritorio utiliza la configuración permanente.</p>');
+}
+async function wizCopy(){try{await navigator.clipboard.writeText(WIZ.prompt);notify('Prompt copiado.')}catch{$('wizPrompt').select();notify('Pulsa Ctrl+C o Cmd+C.')}} 
+async function wizAPI(){if(wizBusy)return;try{if(!SETTINGS.model.trim())throw Error('Configura primero proveedor y modelo en Configuración.');if(!window.studioDesktop?.generate)throw Error('Usa el prompt externo.');if(!confirm('¿Autorizas el envío del prompt al proveedor configurado, sin datos personales ni información reservada? Puede tener coste.'))return;wizBusy=true;const w=WIZ,b=$('wizRun');if(b){b.disabled=true;b.textContent='Generando propuesta…'}const r=await window.studioDesktop.generate({prompt:w.prompt});if(WIZ!==w)return;w.raw=r.content;wizParse()}catch(e){notify(e.message)}finally{wizBusy=false;const b=$('wizRun');if(b){b.disabled=false;b.textContent='Generar propuesta con IA'}}}
+function wizValidateProposal(raw,w,x){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('La propuesta debe ser un objeto JSON.');
+ const allowed=new Map(x.criteria.map(c=>[c.key,c.types])),criteria=x.u?clone(x.u.criteria):raw.criteria;
+ if(!Array.isArray(criteria)||!criteria.length||new Set(criteria).size!==criteria.length||criteria.some(k=>!allowed.has(k)))throw Error('Hay criterios ausentes, repetidos o ajenos al currículo seleccionado.');
+ if(x.u&&(!Array.isArray(raw.criteria)||!same([...raw.criteria].sort(),[...criteria].sort())))throw Error('La IA debe conservar los CE de la unidad existente.');
+ const title=x.u?.title||raw.title,period=x.u?.period||raw.period,hours=x.u?.hours??raw.hours;
+ if(!string(title)||title.length>250||!['1','2','3','final'].includes(period)||!num(hours)||hours<0||hours>1000)throw Error('Título, periodo u horas no válidos.');
+ if(!Array.isArray(raw.rows)||!raw.rows.length||raw.rows.length>GEN_MAX)throw Error('Falta matriz de producción.');
+ const counts=Object.fromEntries(Object.keys(GEN_PHASES).map(k=>[k,0])),rows=[];
+ for(const a of raw.rows){
+  if(!a||!criteria.includes(a.key)||!allowed.get(a.key).includes(a.type)||!Object.hasOwn(GEN_PHASES,a.phase)||w.mode==='exam'&&a.phase!=='exam'||!['baja','media','alta'].includes(a.difficulty)||!Number.isInteger(a.count)||a.count<1||a.count>GEN_ROW_MAX||typeof a.context!=='string'||a.context.length>6000)throw Error('Fila incompatible con CE, tipo, fase o cantidad: '+JSON.stringify(a).slice(0,180));
+  counts[a.phase]+=a.count;rows.push({key:a.key,type:a.type,phase:a.phase,difficulty:a.difficulty,count:a.count,context:a.context});
+ }
+ if(Object.values(counts).reduce((a,b)=>a+b,0)>GEN_MAX)throw Error('Máximo de 500 actividades por borrador.');
+ for(const [k,v] of Object.entries(x.counts))if(counts[k]!==v)throw Error(GEN_PHASES[k]+': se solicitaron '+v+' y se proponen '+counts[k]+'.');
+ if(w.mode==='unit'&&!counts.assessment||w.mode==='exam'&&!counts.exam)throw Error('El instrumento solicitado no tiene actividades evaluables.');
+ const exam=raw.exam||{},portfolio=raw.portfolio||{},selection={};
+ for(const k of ['training','guided','assessment','exam']){
+  const n=k==='exam'?exam.count:portfolio[k],v=counts[k]?n:0;
+  if(!Number.isInteger(v)||v<0||v>counts[k]||counts[k]&&v===0)throw Error('Cantidad a resolver no válida en '+GEN_PHASES[k]);
+  if(['exam','assessment'].includes(k)&&counts[k]&&(v<criteria.length||criteria.some(ce=>!rows.some(r=>r.phase===k&&r.key===ce))))throw Error('Falta cobertura de todos los CE en '+GEN_PHASES[k]);
+  selection[k]=v;
+ }
+ const minutes=counts.exam?exam.minutes:0,penalty=counts.exam?exam.penalty:0;
+ if(!num(minutes)||minutes<0||minutes>600||!num(penalty)||penalty<0||penalty>1)throw Error('Duración o penalización inválida.');
+ return {title,period,hours,criteria,rows,counts,selection,minutes,penalty,instructions:typeof raw.instructions==='string'?raw.instructions.slice(0,5000):''};
+}
+function wizParse(){try{const w=WIZ;w.proposal=wizValidateProposal(generationDecodeJSON(w.raw),w,wizContext());wizPreview()}catch(e){notify(e.message);wizResponse()}}
+function wizPreview(){
+ const w=WIZ,a=w.proposal;if(!a)return wizResponse();
+ modal('Asistente IA · Revisar planificación','<p><b>Paso 3 de 3 · Comprueba la propuesta antes de incorporar datos.</b></p><h3>'+esc(a.title)+'</h3><p>'+esc(a.hours+' horas · periodo '+a.period+' · '+a.criteria.length+' criterios')+'</p><div class="grid">'+Object.entries(a.counts).map(([k,v])=>'<div class="step"><b>'+esc(GEN_PHASES[k])+'</b><p>'+v+' en banco · '+a.selection[k]+' a resolver</p></div>').join('')+'</div><p>Examen: '+a.minutes+' minutos · penalización '+a.penalty+' · un intento.</p><div class="tablewrap"><table><thead><tr><th>CE</th><th>Modalidad</th><th>Tipo</th><th>Dificultad</th><th>Cantidad</th></tr></thead><tbody>'+a.rows.map(r=>'<tr><td>'+esc(r.key)+'</td><td>'+esc(GEN_PHASES[r.phase])+'</td><td>'+esc(TYPES[r.type])+'</td><td>'+esc(r.difficulty)+'</td><td>'+r.count+'</td></tr>').join('')+'</tbody></table></div><label class="pick"><input id="wizConfirm" type="checkbox"> He comprobado currículo, criterios, cantidades y condiciones de evaluación.</label><div class="row"><button class="primary" onclick="wizApply()">Crear unidad y plan de generación</button><button onclick="wizForm()">Modificar instrucciones</button><button onclick="wizResponse()">Editar respuesta JSON</button></div><p class="muted">Las actividades se generarán por lotes y deberán revisarse. No se exportan instrumentos automáticamente.</p>');
+}
+function wizApply(){try{
+ if(genBusy||wizBusy)throw Error('Generación en curso.');
+ if(!$('wizConfirm')?.checked)throw Error('Confirma la revisión curricular.');
+ const w=WIZ,x=wizContext(),a=wizValidateProposal(generationDecodeJSON(w.raw),w,x);
+ if(DB.generalDraft&&!confirm('¿Sustituir el borrador curricular activo? Guarda antes su copia si la necesitas.'))return;
+ const p=x.p?clone(x.p):{id:uid('plan'),revision:1,group:w.group.trim(),year:w.year,title:'Programación docente',moduleCode:x.m.moduleCode,moduleName:x.m.moduleName,curriculum:x.c,units:[],ceWeights:{},instrumentWeights:{portfolio:60,exam:40},pass:5,coverage:0,requireAllRA:true,allowFailedCE:false};
+ const u=x.u?clone(x.u):{id:uid('ud'),title:a.title,period:a.period,hours:a.hours,criteria:clone(a.criteria)};
+ if(!x.u){p.units.push(u);if(x.p)p.revision++}
+ if(!planValid(p)||DB.plans.some(q=>q.id!==p.id&&q.moduleCode===p.moduleCode&&q.year===p.year&&norm(q.group)===norm(p.group)))throw Error('Programación no válida o duplicada.');
+ const d={id:uid('gen'),planId:p.id,unitId:u.id,planRevision:p.revision,author:w.author.trim(),license:w.license,rows:a.rows.map(r=>({...r,id:uid('row'),documents:[],items:[]})),issues:[],createdAt:new Date().toISOString(),wizard:{selection:a.selection,minutes:a.minutes,penalty:a.penalty,instructions:a.instructions,mode:w.mode}};
+ for(const r of d.rows)genRowValid(d,r,p,u);
+ if(!x.u){DB.plans=x.p?DB.plans.map(q=>q.id===p.id?p:q):[...DB.plans,p];DB.curricula[p.moduleCode]=clone(p.curriculum)}
+ DB.generalDraft=d;planActive=p.id;persist();genReview();notify('Plan de generación creado. Genera pendientes por API o por lotes externos.');
+ }catch(e){notify(e.message)}}
+function wizInstrument(setId,kind){try{
+ const {s,items}=genSetItems(setId),p=planFor(s.planId),u=p?.units.find(x=>x.id===s.unitId);
+ if(!s.wizard||!p||!u)throw Error('Programación de origen no disponible.');
+ const phases=kind==='exam'?['exam']:['training','guided','assessment'],stages=[];
+ for(const phase of phases){
+  const pool=s.rows.filter(r=>r.phase===phase).flatMap(r=>r.ids),count=s.wizard.selection[phase];
+  if(!pool.length)continue;
+  if(!Number.isInteger(count)||count<1||count>pool.length)throw Error('Revisa la cantidad prevista de '+GEN_PHASES[phase]+'.');
+  const st={...newStage(phase),pool,count,random:count<pool.length};
+  if(phase==='exam'){st.penalty=s.wizard.penalty;st.minutes=s.wizard.minutes;st.attempts=1;st.hints=false;st.showSolutions=false}
+  stages.push(st);
+ }
+ const project={...clone(BASE.project),title:(kind==='exam'?'Prueba objetiva · ':'Portafolio · ')+u.title,kind,moduleCode:p.moduleCode,moduleName:p.moduleName,unit:u.title,curriculum:clone(p.curriculum),coverageMode:'unit',planning:planSnapshot(p,u),primaryRAs:[],pass:p.pass,weights:clone(p.ceWeights),instructions:s.wizard.instructions||BASE.project.instructions,stages};
+ const errors=validateProject(project,DB.items,DB.documents).err;if(errors.length)throw Error(errors.join('; '));
+ if(DB.project.stages.some(st=>st.pool.length)&&!confirm('¿Abrir el instrumento generado y sustituir el constructor actual? Los instrumentos archivados se conservan.'))return;
+ DB.project=project;persist();go('builder');notify('Instrumento preparado. Revisa derechos, supervisión y exportación.');
+ }catch(e){notify(e.message)}}
