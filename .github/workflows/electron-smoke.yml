@@ -1,0 +1,36 @@
+name: Prueba Electron real
+on:
+  push:
+    branches: ['mejora/**']
+    paths:
+      - 'desktop/smoke.cjs'
+      - '.github/workflows/electron-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python build.py
+      - run: npm install --no-audit --no-fund
+      - name: Ejecutar Electron en Linux
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./node_modules/.bin/electron --no-sandbox desktop/smoke.cjs
+      - name: Ejecutar Electron en Windows y macOS
+        if: runner.os != 'Linux'
+        run: npx --no-install electron desktop/smoke.cjs
+      - name: Comprobar almacenamiento portable Windows
+        if: runner.os == 'Windows'
+        run: npx --no-install electron desktop/smoke.cjs --studio-test-portable

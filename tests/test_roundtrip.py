@@ -14,14 +14,24 @@ with sync_playwright() as pw:
   if typ=='journal':
    ans=q.evaluate('bank.get(S.lists[current][idx]).data.accepted[0]'); inputs=q.locator('[data-answer]');print('journal fields',inputs.count(), 'answer',ans)
    for i,row in enumerate(ans):
+    if i>=2:q.get_by_role('button',name='+ Añadir línea',exact=True).click()
     for k,v in enumerate(row):inputs.nth(i*3+k).fill(str(v))
+   assert q.locator('#acctState').inner_text()=='Asiento cuadrado'
+   q.get_by_role('button',name='Plan de cuentas',exact=True).click()
+   q.locator('#acctSearch').fill('IGIC')
+   assert '4727' in q.locator('#acctPlanList').inner_text()
   else:
    data=q.evaluate('bank.get(S.lists[current][idx]).data.fields');inputs=q.locator('[data-answer]')
    for i,f in enumerate(data):
-    v=f['correct'] if f['kind']=='number' else f['accepted'][0]; el=inputs.nth(i)
+    v=f['correct'] if f['kind']=='number' else f['accepted'][0]; indexed=q.locator(f'[data-answer][data-acct-index="{i}"]'); el=indexed if indexed.count()==1 else inputs.nth(i)
     if el.evaluate('(e)=>e.tagName')=='SELECT':el.select_option(str(v))
     else:el.fill(str(v))
   q.evaluate('submitOne()');print('entry',q.evaluate('entry()'));assert q.evaluate('entry().locked && entry().score===1')
+  if typ=='journal':
+   q.get_by_role('button',name='Mayor',exact=True).click()
+   assert q.locator('#acctToolsBody table').count()>=1
+   q.get_by_role('button',name='Balance de comprobación',exact=True).click()
+   assert 'Saldo deudor' in q.locator('#acctToolsBody').inner_text()
  q.evaluate('closeStage()');assert q.evaluate('S.completed');assert q.evaluate('results().grade')==10
  with q.expect_download() as di:q.evaluate('reportJSON()')
  di.value.save_as(out/'report.json');r=json.loads((out/'report.json').read_text());print('regrade',p.evaluate('(r)=>{let v=verifyReport(r);return v.result.grade}',r));assert p.evaluate('(r)=>acceptReport(r)',r)=='aceptado';assert p.evaluate('(r)=>acceptReport(r)',r)=='duplicado';p.evaluate("go('evaluation')");p.screenshot(path=str(out/'evaluation.png'));print('errors',errors);assert not errors
