@@ -53,7 +53,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     assert 'no respeta los criterios asignados' in rejected,rejected
     page.evaluate("(x)=>{WIZ.raw=JSON.stringify(x);wizParse()}",proposal)
     page.evaluate("wizModuleSetAEDDesign(0,'aed-conciliacion-visual-1-0');wizModulePreview()")
-    assert page.locator('#modalBody select').filter(has=page.locator('option[value="aed-conciliacion-visual-1-0"]')).input_value()=='aed-conciliacion-visual-1-0'
+    assert page.locator('#modalBody select option[value="aed-conciliacion-visual-1-0"]').count()==1
+    assert page.locator('#modalBody select').input_value()=='aed-conciliacion-visual-1-0'
     assert page.locator('#modalTitle').inner_text()=='Asistente IA · Revisar programación modular'
     assert '4 instrumentos previstos' in page.locator('#modalBody').inner_text()
     page.locator('#wizConfirm').check()
@@ -64,7 +65,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     assert page.evaluate("DB.generalDraft.rows.every(r=>DB.plans[0].units[0].criteria.includes(r.key))")
     assert page.evaluate("DB.generalDraft.rows.find(r=>r.type==='aed').aedTemplateId==='aed-conciliacion-visual-1-0'")
     assert 'Unidad 1/2' in page.locator('#modalBody').inner_text()
-    # La primera unidad usa un único CE con interacción de campos, lo que permite simular la generación y probar el avance automático de la cola.
+    # La primera unidad combina una fila AED de referencia y filas de campos; se simula la generación y el avance automático de la cola.
     assert page.evaluate("(k)=>genDraft().rows.length===3 && genDraft().rows.filter(r=>r.key===k).length===3 && genDraft().rows.some(r=>r.type==='aed'&&r.aedTemplateId==='aed-conciliacion-visual-1-0')",first_field),page.evaluate("genDraft().rows.map(r=>({key:r.key,type:r.type,phase:r.phase}))")
     page.evaluate("""()=>{
       let d=genDraft(),i=0;
