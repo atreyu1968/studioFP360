@@ -77,6 +77,12 @@ jobs:
           path: .
       - name: Instalar dependencias de escritorio
         run: npm install --no-audit --no-fund
+      - name: Comprobar Electron real en Linux
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./node_modules/.bin/electron --no-sandbox desktop/smoke.cjs
+      - name: Comprobar Electron real en Windows y macOS
+        if: runner.os != 'Linux'
+        run: npx --no-install electron desktop/smoke.cjs
       - name: Generar distribución candidata
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
