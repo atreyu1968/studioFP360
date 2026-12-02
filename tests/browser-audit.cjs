@@ -312,6 +312,68 @@ const assert=require('node:assert/strict');
   });
   assert.deepEqual(batchAudit,{ready:2,pending:2,refused:true,unchanged:true,sameConstructor:true,archived:2,counts:[4,2],valid:true,zip:true,again:0});
   console.log('E2E programación: dos instrumentos archivados, unidad incompleta bloqueada, constructor intacto y reejecución sin duplicados.');
+  // Primary three-step teacher route, with actual catalogue metadata and JSON chat responses.
+  const quick=await page.evaluate(()=>{
+   const m=ADG.find(m=>m.moduleCode==='0441'&&catalogueCriteria(m).some(c=>recommendedTypes(m,c)[0]==='journal'));
+   if(!m)throw Error('Falta el criterio contable de auditoría');
+   const c=catalogueCriteria(m).find(c=>recommendedTypes(m,c)[0]==='journal');
+   const p={id:'audit-quick-plan',revision:1,group:'Grupo ficticio asistente',year:'2026-2027',title:'Programación de prueba',moduleCode:m.moduleCode,moduleName:m.moduleName,curriculum:catalogueSnapshot(m),units:[{id:'audit-quick-unit',title:'Unidad de prueba sencilla',period:'1',hours:25,criteria:[planKey(c)]}],ceWeights:{},instrumentWeights:{portfolio:60,exam:40},pass:5,coverage:0,requireAllRA:true,allowFailedCE:false};
+   planSave(p);go('planning');quickUnitStart(p.id,p.units[0].id);return {plan:p.id,unit:p.units[0].id,constructor:JSON.stringify(DB.project),archive:DB.instruments.length};
+  });
+  for(const phase of ['training','assessment','exam']){
+   await page.locator('#quick-bank-'+phase).fill('2');
+   await page.locator('#quick-bank-'+phase).press('Tab');
+   await page.locator('#quick-pick-'+phase).fill('1');
+  }
+  await page.locator('#quickAuthor').fill('Docente ficticio');
+  await page.locator('#quickBrief').fill('Compras sin impuestos en este supuesto ficticio de auditoría.');
+  await page.getByRole('button',{name:'Continuar a generación →',exact:true}).click();
+  assert.match(await page.locator('#modalTitle').innerText(),/2 de 3/);
+  const draftId=await page.evaluate(()=>genDraft().id);
+  for(let batch=0;batch<3;batch++){
+   await page.getByRole('button',{name:'Siguiente prompt para chat externo',exact:true}).click();
+   assert.match(await page.locator('#genPrompt').inputValue(),/único recuadro de código Markdown etiquetado json/);
+   const payload=await page.evaluate(batch=>{
+    const d=genDraft(),r=d.rows.find(r=>r.items.length<r.count);
+    if(r.type!=='journal')throw Error('Tipo inesperado '+r.type);
+    return JSON.stringify({items:Array.from({length:2},(_,i)=>{
+     const n=137+batch*10+i,x=generationContentTemplate(r.type,r.phase==='exam');
+     return {...x,title:'Compra ficticia '+n,prompt:'Registra una compra a crédito de mercaderías por '+n+' euros sin impuestos.',feedback:'Debe 600 y haber 400 por '+n+' euros.',data:{rows:4,accepted:[[['600',n,0],['400',0,n]]]}};
+    })})
+   },batch);
+   const fence=String.fromCharCode(96).repeat(3);
+   await page.locator('#genRaw').fill(fence+'json\n'+payload+'\n'+fence);
+   await page.getByRole('button',{name:'Validar respuesta',exact:true}).click();
+   assert.match(await page.locator('#modalTitle').innerText(),/2 de 3/);
+  }
+  assert.equal(await page.evaluate(()=>genStats(genDraft()).ready),6);
+  await page.getByRole('button',{name:'Guardar y salir',exact:true}).click();
+  await page.reload();await page.waitForFunction(()=>document.querySelector('#main')?.innerText.trim().length>0);
+  await page.evaluate(id=>genResume(id),draftId);
+  await page.getByRole('button',{name:'Revisar y aprobar en bloque',exact:true}).click();
+  assert.equal(await page.locator('.gen-bulk-item').count(),6);
+  await page.locator('#genBulkConfirm').check();
+  await page.getByRole('button',{name:'Aprobar las seleccionadas',exact:true}).click();
+  assert.equal(await page.evaluate(()=>genStats(genDraft()).approved),6);
+  await page.locator('#quickEditorial').check();
+  await page.getByRole('button',{name:'Preparar portafolio y prueba →',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#modalTitle').textContent.startsWith('3 de 3'));
+  await page.locator('#quickSupervised').uncheck();
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Descargar ambos HTML (ZIP)',exact:true}).click();
+  const file=await download;assert.match(file.suggestedFilename(),/offline\.zip$/);
+  const buf=require('node:fs').readFileSync(await file.path()),names=[];let pos=0;
+  while(buf.readUInt32LE(pos)===0x04034b50){const size=buf.readUInt32LE(pos+18),n=buf.readUInt16LE(pos+26),x=buf.readUInt16LE(pos+28);names.push(buf.subarray(pos+30,pos+30+n).toString());pos+=30+n+x+size}
+  assert.equal(names.length,2);assert.ok(names.every(n=>n.endsWith('.html')));
+  const archived=await page.evaluate(({plan,archive,constructor})=>{
+   const packs=DB.instruments.filter(p=>p.planning?.planId===plan);
+   return {count:DB.instruments.length-archive,valid:packs.every(p=>!validateProject(p,p.items,p.documents).err.length),assigned:packs.map(p=>p.stages.reduce((n,s)=>n+s.count,0)),independent:packs.length===2&&!packs[0].items.some(q=>packs[1].items.some(x=>x.id===q.id)),constructor:constructor===JSON.stringify(DB.project)}
+  },quick);
+  assert.deepEqual(archived,{count:2,valid:true,assigned:[2,1],independent:true,constructor:true});
+  const repeat=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Descargar ambos HTML (ZIP)',exact:true}).click();await repeat;
+  assert.equal(await page.evaluate(()=>DB.instruments.filter(p=>p.planning?.planId==='audit-quick-plan').length),2);
+  console.log('E2E asistente sencillo: cantidades, JSON de chat, reanudación, aprobación masiva y ZIP de dos instrumentos sin duplicados.');
   assert.deepEqual(errors,[]);
   console.log('Pruebas de navegador superadas.');
  }finally{await page.screenshot({path:'browser-audit.png',fullPage:true}).catch(()=>{});await browser.close()}
