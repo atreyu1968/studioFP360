@@ -305,8 +305,8 @@ function wizModuleContext(){
 }
 
 function wizModulePrepare(){try{
- const w=WIZ,x=wizModuleContext(),first=x.specs[0],firstKey=first.criteria[0],firstType=x.criteria.find(c=>c.key===firstKey).types[0];
- const unitTemplate={title:'Nombre de unidad',period:'1',hours:20,criteria:first.criteria,rows:[{key:firstKey,phase:'training',type:firstType,difficulty:'media',count:5,context:'Contexto de la actividad'},{key:firstKey,phase:'assessment',type:firstType,difficulty:'media',count:5,context:'Contexto de la actividad'},{key:firstKey,phase:'exam',type:firstType,difficulty:'media',count:5,context:'Contexto de la actividad'}],portfolio:{training:5,guided:0,assessment:5},exam:{count:5,minutes:60,penalty:0.5},instructions:'Instrucciones al alumnado'};
+ const w=WIZ,x=wizModuleContext();
+ const templates=x.specs.map((sp,i)=>{const key=sp.criteria[0],type=x.criteria.find(c=>c.key===key).types[0];return {title:'Nombre de la unidad '+(i+1),period:'1',hours:20,criteria:sp.criteria,rows:['training','assessment','exam'].map(phase=>({key,phase,type,difficulty:'media',count:5,context:'Contexto de la actividad'})),portfolio:{training:5,guided:0,assessment:5},exam:{count:5,minutes:60,penalty:0.5},instructions:'Instrucciones al alumnado'}});
  w.prompt=[
  'Diseña la programación completa de un módulo de Formación Profesional. NO redactes todavía las actividades: prepara exclusivamente el plan de producción en JSON.',
  'Devuelve un objeto JSON con una propiedad units que contenga exactamente '+x.specs.length+' unidades, en el mismo orden de la distribución facilitada. Cada unidad debe incluir title, period, hours, criteria, rows, portfolio, exam e instructions.',
@@ -317,7 +317,7 @@ function wizModulePrepare(){try{
  'Si el docente fija cantidades de banco, respétalas EXACTAMENTE en cada unidad. Si una fase se fija a cero, no generes filas de esa fase. La fase training o guided debe ser distinta de cero; assessment y exam siempre deben ser distintos de cero.',
  'Los periodos válidos son 1, 2, 3 o final. Reparte las horas de forma coherente con la duración total del módulo si está indicada. No inventes normativa ni atribuyas licencias o certificaciones.',
  'MÓDULO: '+JSON.stringify({name:x.m.moduleName,code:x.m.moduleCode,group:w.group,year:w.year,criteria:x.criteria,unitDistribution:x.specs,exactBankCountsPerUnit:x.counts,brief:w.brief}),
- 'PLANTILLA ORIENTATIVA: '+JSON.stringify({units:x.specs.map((sp,i)=>({...unitTemplate,title:'UD '+(i+1),criteria:sp.criteria}))}),
+ 'PLANTILLA ORIENTATIVA: '+JSON.stringify({units:templates}),
  'Devuelve exclusivamente JSON válido, sin Markdown, comentarios ni texto fuera del objeto.'
  ].join('\n');
  w.proposal=null;w.error='';w.raw='';w.basePrompt=w.prompt;wizResponse();
