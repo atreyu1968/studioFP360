@@ -22,6 +22,24 @@ jobs:
         run: python build.py
       - name: Ejecutar pruebas de regresión
         run: node --test tests/*.test.cjs desktop/*.test.cjs
+      - name: Instalar navegador de pruebas
+        run: |
+          npm install --prefix /tmp/aed-browser --no-audit --no-fund playwright@1.58.2
+          /tmp/aed-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Auditoría funcional de navegador
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 > /tmp/aed-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/index.html -o /dev/null && break; sleep 1; done
+          NODE_PATH=/tmp/aed-browser/node_modules node tests/browser-audit.cjs
+      - name: Conservar captura de auditoría
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-audit
+          path: browser-audit.png
+          if-no-files-found: warn
       - name: Conservar HTML validado
         uses: actions/upload-artifact@v4
         with:
