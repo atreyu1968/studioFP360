@@ -161,7 +161,7 @@ async function genCommit(){
   const d=clone(genDraft()),{p,u}=genPlan(d),stats=genStats(d);
   if(!stats.target||stats.target>GEN_MAX||stats.approved!==stats.target||stats.ready!==stats.target)throw Error('Completa y aprueba todas las cantidades solicitadas.');
   const items=[];
-  for(const r of d.rows){genRowValid(d,r,p,u);for(const x of r.items){genCheckItem(x.q,d,r,p,u);proDocDraftCheck(r,x);if(genDuplicate(d,x.q,x.q.id)||DB.items.some(q=>q.id===x.q.id)||items.some(q=>q.id===x.q.id))throw Error('Conflicto de actividad.');items.push({...clone(x.q),generationSet:d.id,generationRow:r.id,generationRevision:x.revision})}}
+  for(const r of d.rows){genRowValid(d,r,p,u);for(const x of r.items){genCheckItem(x.q,d,r,p,u);proDocDraftCheck(r,x);if(genDuplicate(d,x.q,x.q.id)||DB.items.some(q=>q.id===x.q.id)||items.some(q=>q.id===x.q.id))throw Error('Conflicto de actividad.');items.push({...clone(x.q),generationSet:d.id,generationRow:r.id,generationPhase:r.phase,generationRevision:x.revision})}}
   const missing=u.criteria.filter(k=>!d.rows.some(r=>r.key===k&&['assessment','exam'].includes(r.phase)&&r.count>0));
   if(!confirm('¿Incorporar '+items.length+' actividades de «'+u.title+'» al banco docente? Se conservarán como banco independiente de esta unidad.'+(missing.length?' Aviso: sin actividades evaluables en '+missing.join(', ')+'.':'')+' ¿Continuar?'))return;
   genBusy=true;const snapshot=JSON.stringify(genDraft()),newDocs=[],byId=new Map(items.map(q=>[q.id,q]));
@@ -343,6 +343,8 @@ function wizValidateModuleProposal(raw,w,x){
   for(const key of a.criteria){
    if(!rows.some(r=>r.key===key&&r.phase==='assessment'))throw Error('La unidad '+(i+1)+' no evalúa '+key+' en su portafolio.');
    if(!rows.some(r=>r.key===key&&r.phase==='exam'))throw Error('La unidad '+(i+1)+' no evalúa '+key+' en su examen.');
+   if(counts.training&&!rows.some(r=>r.key===key&&r.phase==='training'))throw Error('La unidad '+(i+1)+' no entrena '+key+' en la fase de entrenamiento.');
+   if(counts.guided&&!rows.some(r=>r.key===key&&r.phase==='guided'))throw Error('La unidad '+(i+1)+' no practica '+key+' en la fase guiada.');
    if(!rows.some(r=>r.key===key&&['training','guided'].includes(r.phase)))throw Error('La unidad '+(i+1)+' evalúa '+key+' sin entrenamiento previo.');
   }
   const portfolio=a.portfolio||{},exam=a.exam||{},selection={};
