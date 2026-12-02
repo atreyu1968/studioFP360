@@ -267,6 +267,31 @@ const assert=require('node:assert/strict');
    assert.ok(pending.calls.includes('commit'));
    console.log('E2E: SCORM con rúbrica pendiente registra completed sin comunicar una nota definitiva.');
   }finally{await lms.close()}
+  // Teacher constructor: complete CE coverage without repeats or leaking exam questions.
+  const ceAudit=await page.evaluate(()=>{
+   const p={id:'audit-ce-plan',revision:1,group:'Grupo ficticio CE',year:'2026-2027',title:'Programación de auditoría CE',moduleCode:'TESTCE',moduleName:'Módulo ficticio',curriculum:{moduleCode:'TESTCE',source:'Datos ficticios',version:'1',confirmed:true,demo:true,criteria:[{ra:'RA1',ce:'CEa'},{ra:'RA1',ce:'CEb'}]},units:[{id:'audit-ce-unit',title:'Unidad CE',period:'1',hours:25,criteria:['RA1 · CEa','RA1 · CEb']}],ceWeights:{},instrumentWeights:{portfolio:60,exam:40},pass:5,coverage:0,requireAllRA:true,allowFailedCE:false};
+   planSave(p);const u=p.units[0];
+   const q=(id,ce,prompt,phase)=>({...newItem('numeric'),id:'audit-ce-'+id,title:'Auditoría '+id,moduleCode:p.moduleCode,moduleName:p.moduleName,unit:u.title,ra:'RA1',ce,prompt,feedback:'Resultado esperado',data:{correct:25,tolerance:.01},...(phase?{generationPhase:phase}:{})});
+   const items=[q('train-a','CEa','Calcula operación A','training'),q('assess-a','CEa','Resuelve operación B','assessment'),q('assess-b','CEb','Resuelve operación C','assessment'),q('exam-b','CEb','Pregunta reservada','exam'),q('duplicate-b','CEb','¡Calcula operación A!'),q('train-b','CEb','Entrena operación D','training')];
+   DB.items.push(...items);
+   const t={...newStage('training'),pool:[items[0].id],count:1},e={...newStage('assessment'),pool:[items[1].id,items[2].id],count:2};
+   DB.project={...clone(BASE.project),title:'Portafolio CE',moduleCode:p.moduleCode,moduleName:p.moduleName,unit:u.title,kind:'portfolio',planning:planSnapshot(p,u),curriculum:clone(p.curriculum),coverageMode:'unit',stageCoverageVersion:1,stages:[t,e]};
+   const before=stageCoverageErrors(DB.project,DB.items),suggested=stageCoverageSuggestions(t);
+   persist();go('builder');return {before,suggested,train:t.id,evaluate:e.id};
+  });
+  assert.ok(ceAudit.before.some(e=>e.includes('CEb')));
+  assert.deepEqual(ceAudit.suggested.ids,['audit-ce-train-b']);assert.deepEqual(ceAudit.suggested.uncovered,[]);
+  await page.getByRole('button',{name:'Proponer actividades para CE pendientes',exact:true}).click();
+  assert.match(await page.locator('#modal').innerText(),/Auditoría train-b/);
+  assert.doesNotMatch(await page.locator('#modal').innerText(),/Auditoría exam-b|Auditoría duplicate-b/);
+  await page.getByRole('button',{name:'Incorporar 1 actividades',exact:true}).click();
+  const complete=await page.evaluate(({train,evaluate})=>{
+   const t=stage(train),e=stage(evaluate),before=e.pool.slice();toggleUnit(e.id,[t.pool[0]],true);
+   const pack=build(DB.project,DB.items,DB.documents);
+   return {pool:t.pool,count:t.count,duplicateBlocked:same(before,e.pool),err:stageCoverageErrors(DB.project,DB.items),valid:validateProject(pack,pack.items,pack.documents).err}
+  },ceAudit);
+  assert.deepEqual(complete.pool,['audit-ce-train-a','audit-ce-train-b']);assert.equal(complete.count,2);assert.equal(complete.duplicateBlocked,true);assert.deepEqual(complete.err,[]);assert.deepEqual(complete.valid,[]);
+  console.log('E2E constructor: cobertura por fase completada con revisión docente, duplicados y preguntas de examen excluidos.');
   assert.deepEqual(errors,[]);
   console.log('Pruebas de navegador superadas.');
  }finally{await page.screenshot({path:'browser-audit.png',fullPage:true}).catch(()=>{});await browser.close()}
