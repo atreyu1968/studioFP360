@@ -23,7 +23,7 @@ patterns={'portable':'*-portable.exe','setup':'*-setup.exe','appimage':'*.AppIma
 matches=list(manifest.parent.glob(patterns[args.kind]))
 assert len(matches)==1,matches
 source=matches[0]
-with tempfile.TemporaryDirectory(prefix='studio-packaged-') as tmp:
+with tempfile.TemporaryDirectory(prefix='studio-packaged-',ignore_cleanup_errors=True) as tmp:
     root=Path(tmp)
     profile=root/'profile'
     profile.mkdir()
@@ -91,11 +91,36 @@ with tempfile.TemporaryDirectory(prefix='studio-packaged-') as tmp:
                         raise RuntimeError(f'El proceso terminó: {proc.returncode}')
                     time.sleep(1)
             assert browser is not None,'No se pudo conectar al ejecutable empaquetado'
-            context=browser.contexts[0]
-            page=next((p for p in context.pages if p.url.startswith('file:')),None)
-            if page is None:
-                page=context.wait_for_event('page',timeout=30000)
-            page.wait_for_function("typeof desktopReady!=='undefined' && desktopReady===true",timeout=30000)
+            # Electron may create an about:blank target before CDP attaches,
+            # then navigate the SAME target. Waiting for a new page event loses it.
+            deadline=time.monotonic()+90
+            page=None
+            urls=set()
+            while time.monotonic()<deadline and page is None:
+                for context in browser.contexts:
+                    for candidate in context.pages:
+                        urls.add(candidate.url)
+                        try:
+                            if candidate.evaluate("typeof desktopReady!=='undefined' && desktopReady===true && !!window.studioDesktop"):
+                                page=candidate
+                                break
+                        except Exception:
+                            pass
+                    if page is not None:
+                        break
+                if page is None:
+                    # Playwright's own wait pumps protocol events.
+                    if browser.contexts and browser.contexts[0].pages:
+                        browser.contexts[0].pages[0].wait_for_timeout(500)
+                    else:
+                        time.sleep(.5)
+                        try:
+                            cdp=browser.new_browser_cdp_session()
+                            urls.update(t.get('url','') for t in cdp.send('Target.getTargets')['targetInfos'])
+                            cdp.detach()
+                        except Exception:
+                            pass
+            assert page is not None, f'No se encontró Studio listo. URLs observadas: {sorted(urls)}'
             mode='portable' if args.kind=='portable' else 'local'
             assert page.evaluate('window.studioDesktop.workspaceMode()')==mode
             assert page.evaluate('typeof require')=='undefined'
@@ -130,6 +155,12 @@ with tempfile.TemporaryDirectory(prefix='studio-packaged-') as tmp:
         print(log.read_text(encoding='utf-8',errors='replace')[-6000:])
         raise
     finally:
+        if sys.platform=='win32':
+            # Portable launcher can exit while the actual Electron child lives.
+            # Only terminate processes whose command line contains this unique
+            # temporary profile, not unrelated Electron processes on the runner.
+            ps="$p=$env:STUDIO_TEST_PROFILE; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains($p) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+            subprocess.run(['powershell','-NoProfile','-Command',ps],env={**os.environ,'STUDIO_TEST_PROFILE':str(profile)},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False,timeout=30)
         if proc.poll() is None:
             if sys.platform=='win32':
                 subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=False)
