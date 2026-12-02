@@ -267,20 +267,81 @@ function wizApply(){try{
  if(!x.u){DB.plans=x.p?DB.plans.map(q=>q.id===p.id?p:q):[...DB.plans,p];DB.curricula[p.moduleCode]=clone(p.curriculum)}
  DB.generalDraft=d;planActive=p.id;persist();genReview();notify('Plan de generación creado. Genera pendientes por API o por lotes externos.');
  }catch(e){notify(e.message)}}
-function wizInstrument(setId,kind){try{
+function wizBuildProject(setId,kind){
  const {s,items}=genSetItems(setId),p=planFor(s.planId),u=p?.units.find(x=>x.id===s.unitId);
- if(!s.wizard||!p||!u)throw Error('Programación de origen no disponible.');for(const q of items){const errors=editorialErrors(q);if(errors.length)throw Error('Completa la revisión editorial conjunta antes de abrir el instrumento.');}
+ if(!['portfolio','exam'].includes(kind)||!s.wizard||!p||!u)throw Error('Programación de origen no disponible.');
  const phases=kind==='exam'?['exam']:['training','guided','assessment'],stages=[];
  for(const phase of phases){
   const pool=s.rows.filter(r=>r.phase===phase).flatMap(r=>r.ids),count=s.wizard.selection[phase];
   if(!pool.length)continue;
   if(!Number.isInteger(count)||count<1||count>pool.length)throw Error('Revisa la cantidad prevista de '+GEN_PHASES[phase]+'.');
+  if(pool.some(id=>!items.some(q=>q.id===id)||item(id)?.generationPhase&&item(id).generationPhase!==phase))throw Error('Actividad ausente o reservada a otra fase.');
   const st={...newStage(phase),pool,count,random:count<pool.length};
+  for(const id of pool){const q=item(id);if([...editorialErrors(q),...(q.catalogId?catalogueResourceErrors(q):[])].length)throw Error('Completa la revisión curricular y editorial de '+q.title+'.');}
   if(phase==='exam'){st.penalty=s.wizard.penalty;st.minutes=s.wizard.minutes;st.attempts=1;st.hints=false;st.showSolutions=false}
   stages.push(st);
  }
  const project={...clone(BASE.project),title:(kind==='exam'?'Prueba objetiva · ':'Portafolio · ')+u.title,kind,moduleCode:p.moduleCode,moduleName:p.moduleName,unit:u.title,curriculum:clone(p.curriculum),coverageMode:'unit',planning:planSnapshot(p,u),primaryRAs:[],pass:p.pass,weights:clone(p.ceWeights),instructions:s.wizard.instructions||BASE.project.instructions,stages};
  project.stageCoverageVersion=kind==='portfolio'?1:0;const errors=validateProject(project,DB.items,DB.documents).err;if(errors.length)throw Error(errors.join('; '));
+ return project;
+}
+function wizInstrument(setId,kind){try{
+ const project=wizBuildProject(setId,kind);
  if(DB.project.stages.some(st=>st.pool.length)&&!confirm('¿Abrir el instrumento generado y sustituir el constructor actual? Los instrumentos archivados se conservan.'))return;
  DB.project=project;persist();go('builder');notify('Instrumento preparado. Revisa derechos, supervisión y exportación.');
  }catch(e){notify(e.message)}}
+
+
+// Batch preparation uses only reviewed banks; it never invokes AI or overwrites the active constructor.
+function planBatchRows(planId){
+ const p=planFor(planId);if(!p||!planValid(p))throw Error('Programación no válida.');
+ const rows=[];
+ for(const u of p.units)for(const kind of ['portfolio','exam']){
+  const r={unitId:u.id,title:u.title,kind,ready:false,existing:[],project:null,reason:''};
+  r.existing=DB.instruments.filter(z=>!z.special&&z.kind===kind&&z.planning?.planId===p.id&&z.planning?.unitId===u.id);
+  if(r.existing.length){r.reason=r.existing.some(z=>z.planning.revision===p.revision)?'Ya archivado en la revisión actual':'Existe una edición anterior. Revisa antes de crear otra.';rows.push(r);continue}
+  const banks=(DB.generalSets||[]).filter(s=>s.planId===p.id&&s.unitId===u.id&&s.wizard&&s.rows.some(x=>x.phase===(kind==='exam'?'exam':'assessment')));
+  if(banks.length!==1){r.reason=banks.length?'Varios bancos disponibles: selecciona uno desde el banco de actividades.':'Falta un banco configurado para este instrumento.';rows.push(r);continue}
+  try{
+   r.project=wizBuildProject(banks[0].id,kind);
+   r.ready=true;r.reason='Preparado para revisión';r.count=r.project.stages.reduce((n,s)=>n+s.count,0);
+  }catch(e){r.reason=e.message}
+  rows.push(r)
+ }
+ // Do not share activities between an exam and its portfolio, including archived editions.
+ for(const r of rows.filter(r=>r.ready)){
+  const own=new Set(r.project.stages.flatMap(s=>s.pool));
+  const other=rows.find(x=>x.unitId===r.unitId&&x.kind!==r.kind);
+  const related=[...(other?.existing||[]),...(other?.project?[other.project]:[])];
+  if(related.some(x=>x.stages.some(s=>s.pool.some(id=>own.has(id))))){r.ready=false;r.reason='Comparte actividades con el otro instrumento. Separa el banco de examen y portafolio.'}
+ }
+ return rows
+}
+function planBatchModal(planId){
+ try{
+ const p=planFor(planId),rows=planBatchRows(planId),ready=rows.filter(r=>r.ready);
+ modal('Preparar instrumentos de toda la programación','<p>'+esc(p.moduleName+' · '+p.group+' · revisión '+p.revision)+'</p><p>Se revisan dos instrumentos por unidad. Solo se archivan configuraciones válidas de bancos ya revisados. No se generan nuevas preguntas, no se sustituye el constructor y no se distribuyen archivos al alumnado.</p><div class="tablewrap"><table><thead><tr><th>Unidad</th><th>Instrumento</th><th>Actividades</th><th>Situación</th><th>Preparar</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.title)+'</td><td>'+(r.kind==='exam'?'Prueba objetiva':'Portafolio')+'</td><td>'+(r.ready?r.count:'—')+'</td><td>'+esc(r.reason)+'</td><td>'+(r.ready?'<input type="checkbox" class="batch-instrument" data-unit="'+esc(r.unitId)+'" data-kind="'+r.kind+'" checked aria-label="Preparar '+esc(r.title+' '+r.kind)+'">':'—')+'</td></tr>').join('')+'</tbody></table></div><p>'+ready.length+' de '+rows.length+' instrumentos preparados para archivar.</p>'+(ready.length?'<label class="pick"><input type="checkbox" id="batchConfirm"> Confirmo las cantidades, criterios, autoría y revisión de los bancos seleccionados.</label><button class="primary" onclick="planBatchApply('+js(planId)+')">Archivar seleccionados y descargar configuraciones ZIP</button>':'<p>Completa los bancos pendientes desde cada unidad.</p>'));
+ }catch(e){notify(e.message)}
+}
+function planBatchArchive(planId,selected){
+ const rows=planBatchRows(planId);
+ if(!Array.isArray(selected)||!selected.length||new Set(selected.map(x=>JSON.stringify([x.unitId,x.kind]))).size!==selected.length)throw Error('Selecciona instrumentos distintos.');
+ const projects=selected.map(x=>{const r=rows.find(z=>z.unitId===x.unitId&&z.kind===x.kind);if(!r?.ready)throw Error('El instrumento ya no está disponible. Actualiza la propuesta.');return r.project});
+ const packs=projects.map(p=>build(p,DB.items,DB.documents));
+ if(new Set(packs.map(p=>p.packageId)).size!==packs.length||packs.some(p=>DB.instruments.some(q=>q.packageId===p.packageId)))throw Error('Identificador de edición repetido.');
+ // Prepare everything before changing the archive.
+ const files={'LEEME.txt':'Configuraciones docentes con soluciones. No entregar este ZIP al alumnado. Importa o abre cada instrumento para revisar y exportar su HTML o SCORM por separado.'};
+ for(const p of packs)files[safeName(p.title)+'-'+p.packageId+'.json']=JSON.stringify(p,null,2);
+ const size=Object.values(files).reduce((n,x)=>n+new TextEncoder().encode(x).length,0);
+ if(size>80000000)throw Error('El lote supera 80 MB. Selecciona menos instrumentos.');
+ const blob=zip(files);
+ DB.instruments.push(...packs.map(clone));persist();
+ return {packs,blob};
+}
+function planBatchApply(planId){
+ try{
+ if(!$('batchConfirm')?.checked)throw Error('Confirma primero la revisión.');
+ const selected=[...document.querySelectorAll('.batch-instrument:checked')].map(e=>({unitId:e.dataset.unit,kind:e.dataset.kind}));
+ const result=planBatchArchive(planId,selected);downloadBlob(safeName(planFor(planId).moduleName)+'-configuraciones-docentes.zip',result.blob);$('modal').close();render();notify(result.packs.length+' instrumentos archivados. No se han enviado al alumnado.');
+ }catch(e){notify(e.message)}
+}
