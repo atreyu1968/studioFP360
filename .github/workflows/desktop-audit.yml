@@ -27,7 +27,20 @@ jobs:
           python-version: '3.12'
       - run: python build.py
       - name: Instalar dependencias
-        run: npm ci --no-audit --no-fund
+        shell: pwsh
+        run: |
+          if (Test-Path package-lock.json) {
+            npm ci --no-audit --no-fund
+          } else {
+            npm install --no-audit --no-fund
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Conservar resolución de dependencias
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-package-lock
+          path: package-lock.json
+          if-no-files-found: error
       - name: Empaquetar aplicación de auditoría sin publicación
         run: npx electron-builder --win --dir --x64 --publish never
         env:
