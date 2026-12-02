@@ -1,7 +1,7 @@
 name: Validación Studio
 on:
   push:
-    branches: [main, 'mejora/**']
+    branches: [main, 'mejora/**', 'release/**']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -50,7 +50,7 @@ jobs:
           path: tests/output/
           if-no-files-found: warn
   escritorio:
-    if: github.event_name == 'workflow_dispatch' && inputs.empaquetar
+    if: (github.event_name == 'workflow_dispatch' && inputs.empaquetar) || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/'))
     needs: validar
     strategy:
       fail-fast: false
@@ -81,6 +81,8 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: ${{ matrix.command }}
+      - name: Comprobar archivos y calcular SHA-256
+        run: node desktop/check-dist.cjs ${{ matrix.target }}
       - name: Conservar distribución candidata
         uses: actions/upload-artifact@v4
         with:
@@ -90,4 +92,6 @@ jobs:
             dist/*.AppImage
             dist/*.deb
             dist/*.dmg
+            dist/SHA256SUMS.txt
+            package-lock.json
           if-no-files-found: error
