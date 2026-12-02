@@ -55,8 +55,10 @@ const assert=require('node:assert/strict');
   const student=await browser.newPage({acceptDownloads:true});
   student.on('pageerror',e=>errors.push('Alumno: '+e.message));
   student.on('dialog',d=>d.accept());
-  await student.goto('http://127.0.0.1:8765/index.html');
-  await student.setContent(mixed.html);
+  // A fresh document is essential: setContent after loading Studio retains its global lexical declarations.
+  await student.route('http://127.0.0.1:8765/aed-student.html',route=>route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:mixed.html}));
+  await student.goto('http://127.0.0.1:8765/aed-student.html');
+  try{await student.locator('#student').waitFor({state:'visible',timeout:10000})}catch(e){console.error('Diagnóstico alumno:',JSON.stringify({errors,body:(await student.locator('body').innerText()).slice(0,2000)}));await student.screenshot({path:'browser-audit-student.png',fullPage:true});throw e}
   await student.locator('#student').fill('Alumno ficticio');
   await student.locator('#studentId').fill('TEST-001');
   await student.locator('#group').fill('Grupo de auditoría');
