@@ -99,6 +99,29 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
     frame2.get_by_role('button',name='Comprobar respuesta',exact=True).click()
     frame2.get_by_role('button',name='Finalizar fase',exact=True).click()
     assert frame2.locator('body').evaluate('()=>S.completed && results().grade===10')
+    # AED 1.2: document block renders a printable, fillable document and shares the same correction engine.
+    document=p.evaluate("aedDocumentExampleTemplate()")
+    assert p.evaluate("(t)=>aedErrors(t.data).length===0",document)
+    assert p.evaluate("(t)=>aedTests(t).every(x=>Math.abs(x.expected-x.actual)<1e-9)",document)
+    assert p.evaluate("async (t)=>same(t,await aedReadZip(aedPackage(t)))",document)
+    bad_document=json.loads(json.dumps(document));bad_document['data']['blocks'][1]['indices']=[0,0,2,3]
+    assert p.evaluate("(d)=>aedErrors(d).length>0",bad_document['data'])
+    p.evaluate("(t)=>aedPreview(t)",document)
+    frame3=p.frame_locator('#modal iframe')
+    frame3.locator('#student').fill('Alumno AED documento')
+    frame3.locator('#studentId').fill('DEMO-03')
+    frame3.locator('#group').fill('DEMO')
+    frame3.get_by_role('button',name='Comenzar',exact=True).click()
+    assert frame3.locator('.aed-document').count()==1
+    assert frame3.locator('.aed-document').get_by_text('FACTURA F-2026-1202').count()==1
+    frame3.get_by_label('Fecha de emisión',exact=True).fill('02/12/2026')
+    frame3.get_by_label('Base imponible (€)',exact=True).fill('100')
+    frame3.get_by_label('IGIC (7 %)',exact=True).fill('7')
+    frame3.get_by_label('Total factura (€)',exact=True).fill('107')
+    assert frame3.locator('[data-aed-formula="2"]').inner_text()=='107,00'
+    frame3.get_by_role('button',name='Comprobar respuesta',exact=True).click()
+    frame3.get_by_role('button',name='Finalizar fase',exact=True).click()
+    assert frame3.locator('body').evaluate('()=>S.completed && results().grade===10')
     assert not errors,errors
-    print('AED: prompt, validación, ZIP, catálogo, corrección parcial, estructura fija, ordenación accesible y fórmulas dinámicas: OK')
+    print('AED: prompt, validación, ZIP, catálogo, corrección parcial, estructura fija, ordenación accesible, fórmulas dinámicas y documentos visuales: OK')
     browser.close()
