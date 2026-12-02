@@ -27,6 +27,9 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     first=page.evaluate("wizModuleSpecs()[0].criteria[0]")
     page.evaluate("(k)=>wizModuleToggle(1,k,true)",first)
     assert page.evaluate("(k)=>wizModuleSpecs()[1].criteria.includes(k)",first)
+    page.evaluate("wizModulePrepare()")
+    assert page.locator('#wizPrompt').count()==1
+    assert 'exactamente 3 unidades' in page.locator('#wizPrompt').input_value()
     proposal=page.evaluate("""()=>{
       const x=wizModuleContext();
       return {units:x.specs.map((sp,i)=>{
@@ -40,6 +43,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
           portfolio:{training:n,guided:0,assessment:n},exam:{count:n,minutes:60,penalty:.5},instructions:'Resuelve las operaciones propuestas.'};
       })};
     }""")
+    bad={**proposal,'units':[dict(u) for u in proposal['units']]}
+    bad['units'][0]=dict(bad['units'][0]);bad['units'][0]['criteria']=bad['units'][0]['criteria'][:-1]
+    rejected=page.evaluate("(x)=>{try{wizValidateModuleProposal(x,WIZ,wizModuleContext());return false}catch(e){return e.message}}",bad)
+    assert 'no respeta los criterios asignados' in rejected,rejected
     page.evaluate("(x)=>{WIZ.raw=JSON.stringify(x);wizParse()}",proposal)
     assert page.locator('#modalTitle').inner_text()=='Asistente IA · Revisar programación modular'
     assert '6 instrumentos previstos' in page.locator('#modalBody').inner_text()
