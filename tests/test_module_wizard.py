@@ -1,0 +1,55 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import os, shutil, tempfile
+
+root=Path(__file__).resolve().parents[1]
+with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
+    browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),headless=True,args=['--no-sandbox'])
+    page=browser.new_page(viewport={'width':1365,'height':768})
+    errors=[]
+    page.on('pageerror',lambda e: errors.append(str(e)))
+    f=Path(tmp)/'studio.html';shutil.copyfile(root/'index.html',f);page.goto(f.as_uri())
+    page.get_by_role('button',name='Crear módulo completo con IA',exact=True).click()
+    page.evaluate("""()=>{
+      const m=ADG.find(x=>x.moduleCode==='0441');
+      if(!m)throw Error('No se encuentra el módulo de prueba');
+      WIZ.catalogId=m.id;wizModuleResetAssignments();
+      WIZ.group='TEST MODULAR';WIZ.year='2026-2027';WIZ.author='Docente ficticio';
+      WIZ.brief='Programación ficticia con una unidad, un portafolio y un examen por cada unidad. Supuestos contables y operaciones comerciales.';
+      wizModuleForm();
+    }""")
+    default=page.evaluate("""()=>{const groups=wizModuleGroups(),specs=wizModuleSpecs();return {groups:groups.length,specs:specs.length,ok:specs.every((s,i)=>s.criteria.length===groups[i].criteria.length&&s.criteria.every(k=>groups[i].criteria.includes(k)))}}""")
+    assert default['groups']>1 and default['specs']==default['groups'] and default['ok'],default
+    page.evaluate("wizModuleSetMode('custom')")
+    assert page.locator('#modalBody table input[type=checkbox]').count()>0
+    custom=page.evaluate("""()=>{const specs=wizModuleSpecs(),all=wizModuleAllCriteria();return {count:specs.length,assigned:new Set(specs.flatMap(s=>s.criteria)).size,total:all.length,empty:specs.filter(s=>!s.criteria.length).length}}""")
+    assert custom['count']==3 and custom['assigned']==custom['total'] and custom['empty']==0,custom
+    first=page.evaluate("wizModuleSpecs()[0].criteria[0]")
+    page.evaluate("(k)=>wizModuleToggle(1,k,true)",first)
+    assert page.evaluate("(k)=>wizModuleSpecs()[1].criteria.includes(k)",first)
+    proposal=page.evaluate("""()=>{
+      const x=wizModuleContext();
+      return {units:x.specs.map((sp,i)=>{
+        const rows=[];
+        for(const key of sp.criteria){
+          const type=x.criteria.find(c=>c.key===key).types[0];
+          for(const phase of ['training','assessment','exam'])rows.push({key,phase,type,difficulty:'media',count:1,context:'Supuesto ficticio de prueba'});
+        }
+        const n=sp.criteria.length;
+        return {title:'Unidad modular '+(i+1),period:String(i===0?1:2),hours:20,criteria:sp.criteria,rows,
+          portfolio:{training:n,guided:0,assessment:n},exam:{count:n,minutes:60,penalty:.5},instructions:'Resuelve las operaciones propuestas.'};
+      })};
+    }""")
+    page.evaluate("(x)=>{WIZ.raw=JSON.stringify(x);wizParse()}",proposal)
+    assert page.locator('#modalTitle').inner_text()=='Asistente IA · Revisar programación modular'
+    assert '6 instrumentos previstos' in page.locator('#modalBody').inner_text()
+    page.locator('#wizConfirm').check()
+    page.get_by_role('button',name='Crear programación y cola de generación',exact=True).click()
+    assert page.evaluate("DB.plans.length===1 && DB.plans[0].units.length===3")
+    assert page.evaluate("DB.generalDraft.batchTotal===3 && DB.generalDraft.batchIndex===1 && DB.generalQueue.length===2")
+    assert page.evaluate("DB.generalDraft.unitId===DB.plans[0].units[0].id && DB.generalQueue[1].unitId===DB.plans[0].units[2].id")
+    assert page.evaluate("DB.generalDraft.rows.every(r=>DB.plans[0].units[0].criteria.includes(r.key))")
+    assert 'Unidad 1/3' in page.locator('#modalBody').inner_text()
+    assert not errors,errors
+    print('Programación modular: una unidad por RA, distribución personalizada, criterios repetidos entre unidades, validación de cobertura y cola independiente por unidad: OK')
+    browser.close()
