@@ -97,7 +97,7 @@ function aedPreview(t,back=false){try{
  const pack=build(p,[q],[]);pack.aedPreviewOnly=true;
  modal('Prueba AED · '+t.name,(back?'<button onclick="aedDesigner()">Volver al diseñador</button>':'')+'<details><summary>Solución docente</summary><pre style="white-space:pre-wrap">'+esc(editorialSolution(q))+'</pre></details><iframe title="Ejemplo AED" sandbox="allow-scripts allow-downloads allow-modals" style="width:100%;height:65vh;border:0" srcdoc="'+esc(runtimeHTML(pack,'offline'))+'"></iframe>');
  }catch(e){notify(e.message)}}
-function aedEditor(q){return '<p>Definición AED · '+esc(q.data.definition?.name||'Sin nombre')+'. Puedes editar la definición JSON completa sin cambiar su referencia curricular.</p><label>Definición de interfaz y respuestas<textarea id="aedEditJSON" rows="14">'+esc(JSON.stringify(q.data,null,2))+'</textarea></label><button onclick="aedApplyEdit()">Validar y aplicar cambios AED</button><p class="muted">Aplica los cambios antes de guardar. Cada campo debe estar referenciado una sola vez.</p>'}
+function aedEditor(q){return aedWeightEditor(q)+ '<p>Definición AED · '+esc(q.data.definition?.name||'Sin nombre')+'. Puedes editar la definición JSON completa sin cambiar su referencia curricular.</p><label>Definición de interfaz y respuestas<textarea id="aedEditJSON" rows="14">'+esc(JSON.stringify(q.data,null,2))+'</textarea></label><button onclick="aedApplyEdit()">Validar y aplicar cambios AED</button><p class="muted">Aplica los cambios antes de guardar. Cada campo debe estar referenciado una sola vez.</p>'}
 function aedApplyEdit(){try{const data=JSON.parse($('aedEditJSON').value),errors=aedErrors(data);if(errors.length)throw Error(errors.join('; '));edit.data=data;editor();notify('Definición actualizada.')}catch(e){notify(e.message)}}
 
 function aedAdvancedExampleData(){return {definition:{id:'calculo-secuencia',version:'1.1',name:'Cálculo y secuencia de operaciones'},fields:[{label:'Precio unitario (€)',kind:'number',correct:100,tolerance:.01},{label:'Unidades',kind:'number',correct:3,tolerance:0},{label:'Importe total (€)',kind:'number',correct:300,tolerance:.01},{label:'Orden de tramitación',kind:'order',items:[{id:'receive',text:'Recibir el pedido'},{id:'check',text:'Comprobar cantidades'},{id:'record',text:'Registrar la operación'},{id:'archive',text:'Archivar la documentación'}],correct:['receive','check','record','archive']}],blocks:[{kind:'text',title:'Supuesto profesional',text:'Una empresa recibe un pedido de 3 unidades cuyo precio unitario es de 100 €. Calcula el importe total y ordena las actuaciones administrativas.'},{kind:'form',title:'Datos y resolución',indices:[0,1,2,3]},{kind:'formula',title:'Calculadora de comprobación',label:'Importe calculado',unit:'€',decimals:2,expression:{op:'mul',left:{field:0},right:{field:1}}}]}}
@@ -161,3 +161,18 @@ function aedFormulaExpected(x,fields){
  const a=aedFormulaExpected(x.left,fields),b=aedFormulaExpected(x.right,fields);if(a===null||b===null||x.op==='div'&&b===0)return null;
  const n=x.op==='add'?a+b:x.op==='sub'?a-b:x.op==='mul'?a*b:a/b;return Number.isFinite(n)?n:null
 }
+
+function aedWeightEditor(q){
+ const d=q.data;if(aedErrors(d).length)return '';
+ const n=d.fields.length,w=d.weights||d.fields.map((_,i)=>Math.floor(100/n)+(i<100%n?1:0));
+ return '<details class="card" open><summary><b>Ponderación de respuestas</b></summary><p class="muted">Reparto actual: '+(q.partial?(d.weights?'personalizado':'igualitario'):'todo o nada')+'. Los porcentajes personalizados deben sumar 100. Al aplicarlos se activa la corrección parcial.</p><div class="tablewrap"><table><thead><tr><th>Campo</th><th>Peso (%)</th></tr></thead><tbody>'+d.fields.map((f,i)=>'<tr><td>'+esc(f.label)+'</td><td><input aria-label="'+esc('Peso de '+f.label)+'" type="number" min="1" max="100" step="1" value="'+w[i]+'" data-aed-weight="'+i+'" oninput="aedWeightTotal()"></td></tr>').join('')+'</tbody></table></div><p>Total: <b id="aedWeightTotal">100 %</b></p><button onclick="aedApplyWeights(false)">Aplicar ponderación</button> <button onclick="aedApplyWeights(true)">Restablecer pesos iguales</button></details>';
+}
+function aedWeightTotal(){const values=[...document.querySelectorAll('[data-aed-weight]')].map(x=>Number(x.value));$('aedWeightTotal').textContent=values.reduce((n,x)=>n+x,0)+' %'}
+function aedApplyWeights(reset){try{
+ const data=JSON.parse($('aedEditJSON').value);
+ if(JSON.stringify(data.fields)!==JSON.stringify(edit.data.fields))throw Error('Aplica primero los cambios del JSON para actualizar los campos de ponderación.');
+ if(reset)delete data.weights;
+ else data.weights=[...document.querySelectorAll('[data-aed-weight]')].map(x=>Number(x.value));
+ const errors=aedErrors(data);if(errors.length)throw Error(errors.join('; '));
+ edit.data=data;if(!reset)edit.partial=true;editor();notify(reset?'Pesos iguales restaurados.':'Ponderación aplicada al borrador.');
+ }catch(e){notify(e.message)}}
