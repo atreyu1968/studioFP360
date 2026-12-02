@@ -22,7 +22,7 @@ const path=require('node:path');
   const key='clave-ficticia-solo-pruebas';
   const stored=await page.evaluate(({profile,key})=>window.studioDesktop.saveSettings({settings:profile,apiKey:key,clearApiKey:false}),{profile,key});
   assert.equal(stored.hasApiKey,true);assert.equal(stored.apiKey,undefined);
-  const settingsPath=await app.evaluate(({app})=>require('node:path').join(app.getPath('userData'),'settings.json'));
+  const settingsPath=path.join(await app.evaluate(({app})=>app.getPath('userData')),'settings.json');
   assert.ok(!(await fs.readFile(settingsPath,'utf8')).includes(key));
   const workspace=path.join(portable,'AulaFP360-datos','workspace.json');
   const count=await page.evaluate(async()=>{loadDemo();await desktopWrite;return DB.items.length});
@@ -39,5 +39,5 @@ const path=require('node:path');
   await page.evaluate(profile=>window.studioDesktop.saveSettings({settings:profile,apiKey:'',clearApiKey:true}),profile);
   assert.equal((await page.evaluate(()=>window.studioDesktop.loadSettings())).hasApiKey,false);
   console.log('Electron Windows: arranque, IPC, guardado portable, copia, reapertura y credenciales verificadas.');
- }finally{if(app)await app.close();await fs.rm(dir,{recursive:true,force:true})}
+ }finally{if(app){try{const current=await app.firstWindow();await current.screenshot({path:'desktop-audit-final.png',fullPage:true})}catch{}await app.close()}await fs.rm(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});
