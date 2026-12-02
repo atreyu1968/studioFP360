@@ -207,7 +207,7 @@ function wizContext(){
  const w=WIZ,p=wizPlan(),m=wizModule(),u=p?.units.find(x=>x.id===w.unitId);
  if(!m)throw Error('Selecciona el módulo y ciclo profesional.');
  if(!string(w.group))throw Error('Indica el grupo destinatario.');
- if(!/^\\d{4}-\\d{4}$/.test(w.year)||Number(w.year.slice(5))!==Number(w.year.slice(0,4))+1)throw Error('Indica el curso académico con el formato 2026-2027.');
+ if(!/^[0-9]{4}-[0-9]{4}$/.test(w.year)||Number(w.year.slice(5))!==Number(w.year.slice(0,4))+1)throw Error('Indica el curso académico con el formato 2026-2027.');
  if(!string(w.author)||w.author.length>200)throw Error('Indica el nombre y apellidos del docente en el campo de autoría.');
  if(!string(w.brief)||w.brief.length>6000)throw Error('Escribe las instrucciones para la IA (máximo 6.000 caracteres).');
  const c=catalogueSnapshot(m);if(!curriculumValid(c,m.moduleCode))throw Error('Currículo del catálogo no válido.');
