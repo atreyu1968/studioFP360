@@ -313,6 +313,7 @@ const assert=require('node:assert/strict');
   assert.deepEqual(batchAudit,{ready:2,pending:2,refused:true,unchanged:true,sameConstructor:true,archived:2,counts:[4,2],valid:true,zip:true,again:0});
   console.log('E2E programación: dos instrumentos archivados, unidad incompleta bloqueada, constructor intacto y reejecución sin duplicados.');
   // Primary three-step teacher route, with actual catalogue metadata and JSON chat responses.
+  {
   const quick=await page.evaluate(()=>{
    const m=ADG.find(m=>m.moduleCode==='0441'&&catalogueCriteria(m).some(c=>recommendedTypes(m,c)[0]==='journal'));
    if(!m)throw Error('Falta el criterio contable de auditoría');
@@ -374,6 +375,7 @@ const assert=require('node:assert/strict');
   await page.getByRole('button',{name:'Descargar ambos HTML (ZIP)',exact:true}).click();await repeat;
   assert.equal(await page.evaluate(()=>DB.instruments.filter(p=>p.planning?.planId==='audit-quick-plan').length),2);
   console.log('E2E asistente sencillo: cantidades, JSON de chat, reanudación, aprobación masiva y ZIP de dos instrumentos sin duplicados.');
+  }
   assert.deepEqual(errors,[]);
   console.log('Pruebas de navegador superadas.');
  }finally{await page.screenshot({path:'browser-audit.png',fullPage:true}).catch(()=>{});await browser.close()}
