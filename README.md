@@ -233,3 +233,8 @@ Prueba: `node --test tests/test_enterprise.cjs`. Se han comprobado 540 expedient
 ## Biblioteca FP360
 
 Conector en esta rama de desarrollo: [instrucciones](docs/BIBLIOTECA.md). Pruebas integrales pendientes.
+
+
+## Producción del módulo completo (desarrollo)
+
+Nuevo panel de producción por unidades: preparación conjunta de borradores, cantidades comunes y personalizadas, continuidad de revisiones y descarga agrupada de pares validados. [Guía de uso](docs/PRODUCCION_MODULO.md). No genera todo el módulo con IA en una sola operación ni reutiliza automáticamente Biblioteca todavía.
