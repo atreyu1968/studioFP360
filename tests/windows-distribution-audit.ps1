@@ -31,8 +31,24 @@ function Stop-Studio([string]$scope) {
   foreach ($p in $running) {
     $proc = Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue
     if ($proc) {
-      $null = $proc.CloseMainWindow()
-      if (-not $proc.WaitForExit(15000)) { Stop-Process -Id $p.ProcessId -Force; throw 'La aplicación no se cerró correctamente' }
+      # Workspace creation can precede ready-to-show. Wait for a real top-level window
+      # instead of sending WM_CLOSE to a process that has not created its window yet.
+      $until = (Get-Date).AddSeconds(30)
+      $sent = $false
+      do {
+        $proc.Refresh()
+        if ($proc.HasExited) { break }
+        if ($proc.MainWindowHandle -ne [IntPtr]::Zero) {
+          $sent = $proc.CloseMainWindow()
+          if ($sent) { break }
+        }
+        Start-Sleep -Milliseconds 250
+      } while ((Get-Date) -lt $until)
+      if (-not $proc.HasExited -and (-not $sent -or -not $proc.WaitForExit(30000))) {
+        Write-Host "Cierre: PID $($p.ProcessId), WM_CLOSE enviado=$sent, ventana=$($proc.MainWindowHandle)"
+        Stop-Process -Id $p.ProcessId -Force
+        throw 'La aplicación no se cerró correctamente'
+      }
     }
   }
 }
