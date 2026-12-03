@@ -50,3 +50,95 @@ function importTeachingPackage(x,{targetId='',group='',year='' }={}){validateTea
  DB.documents.push(...newDocs);DB.items.push(...newItems);DB.instruments.push(...newInstruments);if(target)DB.plans=DB.plans.map(z=>z.id===p.id?p:z);else DB.plans.push(p);if(!DB.curricula[p.moduleCode])DB.curricula[p.moduleCode]=clone(p.curriculum);planActive=p.id;persist();return {planId:p.id,units:p.units.length,items:newItems.length,instruments:newInstruments.length};}
 function commitTeachingImport(){try{if(!sharePending)throw Error('No hay paquete seleccionado.');let r=importTeachingPackage(sharePending,{targetId:$('shareTarget').value,group:$('shareGroup').value,year:$('shareYear').value});sharePending=null;$('modal').close();go('planning');notify('Paquete importado · '+r.items+' actividades nuevas · '+r.instruments+' instrumentos nuevos.')}catch(e){notify(e.message)}}
 async function importTeachingFile(file){let x=await readTeachingZIP(file);if(x.format===SHARE_FORMAT){prepareTeachingImport(x);return}let r=importData(x);persist();render();notify(r.added+' actividades incorporadas'+(r.errors.length?' · '+r.errors.join('; '):''));}
+
+
+// Biblioteca FP360, protocolo 1. No envía cookies, tokens ni copias completas.
+const BIB_API='https://biblioteca.redfp360.net/studio-api.php',BIB_MAX=80000000;
+let bib={rows:[],filters:{},offset:0,selected:new Set(),busy:false,status:'Conecta para buscar materiales publicados.'};
+const bibKinds={exercise:'Ejercicio',bank:'Banco',portfolio:'Portafolio',exam:'Prueba objetiva',unit:'Unidad',module:'Módulo'};
+function bibPublic(x){
+ if(!x||typeof x!=='object')return;
+ for(let [k,v] of Object.entries(x)){
+  if(['apikey','pinverifier','password','roster','rosters','students','reports','credentials','accesstoken','refreshtoken','studentid','corrections'].includes(k.toLowerCase())&&v!==null&&v!==undefined&&v!==false&&v!==''&&!(Array.isArray(v)&&!v.length))throw Error('Datos privados: '+k);
+  if(v&&typeof v==='object')bibPublic(v)
+ }
+}
+function bibURL(route,params={}){let u=new URL(BIB_API);u.searchParams.set('route',route);for(let [k,v] of Object.entries(params))if(v!==''&&v!=null)u.searchParams.set(k,String(v));return u.href}
+async function bibFetch(route,params={},options={}){
+ let c=new AbortController(),t=setTimeout(()=>c.abort(),120000);
+ try{
+  let r=await fetch(bibURL(route,params),{...options,credentials:'omit',cache:'no-store',redirect:'error',signal:c.signal});
+  if(!r.ok){let msg='HTTP '+r.status;try{let x=await r.json();if(typeof x.error==='string')msg=x.error.slice(0,600)}catch{}throw Error(msg)}
+  if(Number(r.headers.get('Content-Length')||0)>BIB_MAX||!r.body)throw Error('Respuesta vacía o demasiado grande.');
+  let rd=r.body.getReader(),chunks=[],n=0;
+  try{for(;;){let x=await rd.read();if(x.done)break;if((n+=x.value.length)>BIB_MAX){await rd.cancel();throw Error('Respuesta superior a 80 MB.')}chunks.push(x.value)}}finally{rd.releaseLock()}
+  return new Blob(chunks,{type:r.headers.get('Content-Type')||'application/octet-stream'})
+ }catch(e){if(e.name==='AbortError')throw Error('Tiempo de conexión agotado.');if(e instanceof TypeError)throw Error('Conexión no disponible: revisa HTTPS, túnel y CORS. Usa el catálogo web como alternativa.');throw e}finally{clearTimeout(t)}
+}
+async function bibJSON(route,params={},opts={}){return JSON.parse(await(await bibFetch(route,params,opts)).text())}
+function bibRefresh(){if(page==='community')render()}
+async function bibRun(fn){if(bib.busy)return;bib.busy=true;bib.status='Procesando…';bibRefresh();try{await fn()}catch(e){bib.status=e.message;notify(e.message)}finally{bib.busy=false;bibRefresh()}}
+function bibRead(){for(let k of ['q','module_code','ra','ce','kind','sort'])bib.filters[k]=$('bib-'+k).value.trim();bibSearch(0)}
+function bibSearch(offset=0){return bibRun(async()=>{
+ let h=await bibJSON('health');if(h.service!=='FP360 Biblioteca'||h.protocol!==1)throw Error('Protocolo incompatible.');
+ let x=await bibJSON('catalog',{...bib.filters,offset});
+ if(!Array.isArray(x.items)||x.items.length>50)throw Error('Catálogo inválido.');
+ bib.rows=x.items.filter(r=>Number.isSafeInteger(Number(r.id))&&Number(r.id)>0&&Number.isSafeInteger(Number(r.current_version))&&Number(r.current_version)>0&&Object.hasOwn(bibKinds,r.kind)&&['json','zip'].includes(r.ext));
+ bib.offset=offset;bib.selected.clear();bib.status=bib.rows.length+' recursos · Biblioteca '+h.version
+})}
+function bibToggle(i,on){if(bib.busy||bib.rows[i]?.kind!=='exercise')return;if(on)bib.selected.add(i);else bib.selected.delete(i);$('bib-count').textContent=bib.selected.size+' seleccionados'}
+function bibBank(x){
+ bibPublic(x);
+ if(!x||x.schemaVersion!=='1.0'||!Array.isArray(x.items)||!x.items.length||!Array.isArray(x.documents)||x.stages||x.format===SHARE_FORMAT)throw Error('Banco incompatible.');
+ if(x.items.some(q=>q.caseId||q.dossierPlanId))throw Error('Importa expedientes mediante unidad o módulo docente.');
+ let before=clone(DB);
+ try{let r=importData(x),bad=r.errors.filter(e=>!e.endsWith(': ya importada'));if(bad.length)throw Error(bad.slice(0,8).join('\n'));persist();return r.added+' actividades nuevas; '+r.errors.length+' ya existentes.'}catch(e){DB=before;throw e}
+}
+function bibOne(i){let r=bib.rows[i];if(!r||bib.busy||!confirm('¿Importar '+r.title+'? Incluye soluciones.'))return;return bibRun(async()=>{
+ let b=await bibFetch('download',{id:r.id,version:r.current_version}),x=r.ext==='zip'?await readTeachingZIP(b):JSON.parse(await b.text());bibPublic(x);
+ if(['unit','module'].includes(r.kind)){if(x.format!==SHARE_FORMAT||x.kind!==r.kind)throw Error('Paquete docente incompatible.');prepareTeachingImport(x);bib.status='Elige la programación de destino.';return}
+ if(['portfolio','exam'].includes(r.kind)){if(x.kind!==r.kind||x.special||x.planning&&x.planning.group!=='PLANTILLA')throw Error('Instrumento no compartible.');let n=importInstrument(x);if(n)persist();bib.status=n?'Configuración archivada. Revisa antes de asignar a un grupo.':'Ya archivado.'}
+ else bib.status=bibBank(x);notify(bib.status)
+})}
+function bibMany(){let rows=[...bib.selected].map(i=>bib.rows[i]);if(!rows.length||rows.length>100||rows.some(r=>r?.kind!=='exercise'))return notify('Selecciona de 1 a 100 ejercicios.');
+ if(!confirm('¿Importar '+rows.length+' ejercicios?'))return;
+ return bibRun(async()=>{let x=await bibJSON('selection',{}, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:rows.map(r=>({id:Number(r.id),version:Number(r.current_version)}))})});bib.status=bibBank(x);bib.selected.clear();notify(bib.status)})
+}
+let bibPending=null;
+function bibForm(x,name,blob){
+ bibPublic(x);if(bib.busy||blob.size>BIB_MAX||!x.items?.length)throw Error('Operación no disponible o archivo superior a 80 MB.');
+ bibPending={blob,name};let q=x.items[0];
+ modal('Compartir en Biblioteca','<p>'+esc(name)+' · '+x.items.length+' actividades</p><p class="notice">Las soluciones serán públicas tras moderación. Revisa textos y adjuntos.</p><div class="grid">'+[['Title','Título',x.title||x.plan?.units?.[0]?.title||q.title],['Family','Familia','Administración y Gestión'],['Cycle','Ciclo',''],['Authors','Autoría',[...new Set(x.items.map(q=>q.author).filter(Boolean))].join('; ')],['License','Licencia',[...new Set(x.items.map(q=>q.license).filter(Boolean))].join('; ')],['Desc','Descripción pedagógica','']].map(([k,t,v])=>'<label>'+t+'<input id="bibPub'+k+'" value="'+esc(v)+'"></label>').join('')+'</div><p><label><input id="bibRights" type="checkbox"> Dispongo de derechos y he comprobado que no hay datos personales ni confidenciales.</label></p><p><label><input id="bibAck" type="checkbox"> Acepto que los materiales y soluciones sean públicos tras moderación.</label></p><p><a href="https://biblioteca.redfp360.net/privacidad.php" target="_blank" rel="noopener noreferrer">Condiciones de aportación</a></p><button id="bibSend" class="primary" onclick="bibSend()">Enviar a revisión</button><p id="bibResult" role="status"></p>')
+}
+function bibPublishItems(){try{
+ let ids=[...document.querySelectorAll('#bib-local input:checked')].map(e=>e.value),items=ids.map(item);
+ if(!items.length||items.some(q=>!q||q.caseId||q.dossierPlanId)||new Set(items.map(q=>q.moduleCode)).size!==1)throw Error('Selecciona ejercicios autónomos de un solo módulo.');
+ let documents=DB.documents.filter(d=>items.some(q=>q.documents.includes(d.id)));
+ for(let q of items)if(validate(q).length||q.documents.some(id=>!documents.some(d=>d.id===id&&docValid(d))))throw Error('Actividad o documentación inválida: '+q.title);
+ let x={schemaVersion:'1.0',items:clone(items),documents:clone(documents)};bibForm(x,safeName(items.length===1?items[0].title:'Banco-'+items[0].moduleCode)+'.json',new Blob([JSON.stringify(x)],{type:'application/json'}))
+}catch(e){notify(e.message)}}
+function bibPublishInstrument(){try{
+ let x=build();if(x.special||x.items.some(q=>q.caseId||q.dossierPlanId))throw Error('Los instrumentos vinculados se comparten por unidad o módulo; las recuperaciones individuales no se comparten.');
+ if(x.planning)x.planning.group='PLANTILLA';for(let k of ['special','pinVerifier','apiKey','settings'])delete x[k];
+ bibForm(x,safeName(x.title)+'.json',new Blob([JSON.stringify(x)],{type:'application/json'}))
+}catch(e){notify(e.message)}}
+function bibUnits(){let p=planFor($('bib-plan').value);$('bib-unit').innerHTML='<option value="">Módulo completo</option>'+((p?.units||[]).map(u=>'<option value="'+esc(u.id)+'">'+esc(u.title)+'</option>').join(''))}
+function bibPublishPlan(){try{let x=makeTeachingPackage($('bib-plan').value,$('bib-unit').value);bibForm(x,safeName(x.kind==='unit'?x.plan.units[0].title:x.plan.moduleName)+'-docente.zip',teachingZIP(x))}catch(e){notify(e.message)}}
+async function bibSend(){
+ let p=bibPending;if(!p||bib.busy)return;
+ let st=$('bibResult'),bt=$('bibSend'),f=new FormData();
+ try{
+  for(let [k,id] of Object.entries({title:'Title',family:'Family',cycle:'Cycle',authors:'Authors',license:'License',description:'Desc'})){let v=$('bibPub'+id).value.trim();if(!v)throw Error('Completa todos los metadatos.');f.set(k,v)}
+  if(!$('bibRights').checked||!$('bibAck').checked)throw Error('Confirma derechos y acceso público.');
+  f.set('rights','1');f.set('public_ack','1');f.set('mode','pending');f.set('file',p.blob,p.name);bib.busy=true;bt.disabled=true;st.textContent='Enviando…';
+  let x=await bibJSON('publish',{}, {method:'POST',body:f});if(x.status!=='pending'||!Number.isSafeInteger(Number(x.id))||Number(x.id)<=0)throw Error('Respuesta no confirmada; consulta antes de reenviar.');
+  bibPending=null;st.textContent='Aportación #'+x.id+' pendiente de moderación.';notify(st.textContent)
+ }catch(e){st.textContent=e.message;bt.disabled=false}finally{bib.busy=false;if(!bibPending)bt.disabled=true}
+}
+function renderCommunity(){
+ let s=bib,f=s.filters,d=s.busy?' disabled':'',input=(k,t)=>'<label>'+t+'<input id="bib-'+k+'" value="'+esc(f[k]||'')+'"></label>',local=DB.items.filter(q=>!q.caseId&&!q.dossierPlanId);
+ return head('FP360 Biblioteca','Importa y comparte materiales sin registro ni token.','<a href="https://biblioteca.redfp360.net/" target="_blank" rel="noopener noreferrer">Abrir catálogo web ↗</a>')+
+ '<div class="notice" role="status">'+esc(s.status)+'</div><div class="card"><h2>Importar desde Biblioteca</h2><div class="grid">'+input('q','Buscar')+input('module_code','Módulo')+input('ra','RA exacto')+input('ce','CE exacto')+'<label>Tipo<select id="bib-kind"><option value="">Todos</option>'+Object.entries(bibKinds).map(([k,v])=>'<option value="'+k+'" '+(f.kind===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label>Orden<select id="bib-sort"><option value="">Recientes</option><option value="downloads" '+(f.sort==='downloads'?'selected':'')+'>Más descargados</option></select></label></div><div class="row"><button class="primary" onclick="bibRead()"'+d+'>Conectar / buscar</button><button onclick="bibMany()"'+d+'>Importar selección</button><span id="bib-count">'+s.selected.size+' seleccionados</span></div><div class="tablewrap"><table><thead><tr><th></th><th>Recurso</th><th>Módulo y tipo</th><th>Descargas</th><th></th></tr></thead><tbody>'+s.rows.map((r,i)=>'<tr><td>'+(r.kind==='exercise'?'<input type="checkbox" aria-label="Seleccionar ejercicio" '+(s.selected.has(i)?'checked':'')+' onchange="bibToggle('+i+',this.checked)"'+d+'>':'')+'</td><td><b>'+esc(r.title)+'</b><br>'+esc(r.authors||'')+' · '+esc(r.license||'')+'</td><td>'+esc(r.module_code)+' · '+bibKinds[r.kind]+'</td><td>'+esc(String(r.downloads||0))+'</td><td><button onclick="bibOne('+i+')"'+d+'>Importar</button></td></tr>').join('')+'</tbody></table></div><div class="row"><button onclick="bibSearch('+Math.max(0,s.offset-50)+')"'+(!s.offset?' disabled':d)+'>Anterior</button><button onclick="bibSearch('+(s.offset+50)+')"'+(s.rows.length<50?' disabled':d)+'>Siguiente</button></div></div>'+
+ '<div class="card"><h2>Compartir en Biblioteca</h2><details><summary>Seleccionar ejercicios autónomos ('+local.length+')</summary><div id="bib-local" style="max-height:300px;overflow:auto">'+local.map(q=>'<label style="display:block"><input type="checkbox" value="'+esc(q.id)+'"> '+esc(q.moduleCode+' · '+q.title)+'</label>').join('')+'</div><button onclick="bibPublishItems()"'+d+'>Preparar selección</button></details><button onclick="bibPublishInstrument()"'+d+'>Compartir instrumento activo</button><div class="grid"><label>Programación<select id="bib-plan" onchange="bibUnits()"><option value="">Selecciona programación</option>'+DB.plans.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.moduleCode+' · '+p.title)+'</option>').join('')+'</select></label><label>Alcance<select id="bib-unit"><option value="">Módulo completo</option></select></label></div><button onclick="bibPublishPlan()"'+d+'>Preparar unidad / módulo</button><p>Las aportaciones requieren confirmación de derechos y moderación. No se envían copias de seguridad.</p></div>'
+}
+

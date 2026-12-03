@@ -228,3 +228,8 @@ El borrador docente contiene una ficha de control de importes, existencias y sal
 El ZIP docente incluye actividad.json, empresa-docente.json, instrucciones, soluciones y documentos asociados. También hay exportación JSON separada por módulo/unidad/fase. Se exige revisión editorial antes de distribuir. El contrato y nómina son datos de simulación, no documentos oficiales ni cálculos de tipos legales. Esta versión no incorpora ERP compartido, persistencia de decisiones del alumno entre módulos, sincronización multiusuario ni cambios contables propagados desde sus respuestas.
 
 Prueba: `node --test tests/test_enterprise.cjs`. Se han comprobado 540 expedientes deterministas (2.880 operaciones, 31.680 modelos documentales y 34.560 actividades potenciales), coherencia de compras/ventas, stock, nómina, saldos, cronología y cuadratura; también las doce familias con destinos del catálogo real, un borrador de 36 actividades y el rechazo de alteraciones en el modelo o cantidades. El HTML se ha actualizado y comprobado sintácticamente. Queda pendiente la ejecución integral en Chromium y la exportación/importación real del ZIP desde la interfaz.
+
+
+## Biblioteca FP360
+
+Conector en esta rama de desarrollo: [instrucciones](docs/BIBLIOTECA.md). Pruebas integrales pendientes.
