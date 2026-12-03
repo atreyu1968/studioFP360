@@ -237,4 +237,6 @@ Conector en esta rama de desarrollo: [instrucciones](docs/BIBLIOTECA.md). Prueba
 
 ## Producción del módulo completo (desarrollo)
 
-Nuevo panel de producción por unidades: preparación conjunta de borradores, cantidades comunes y personalizadas, continuidad de revisiones y descarga agrupada de pares validados. [Guía de uso](docs/PRODUCCION_MODULO.md). No genera todo el módulo con IA en una sola operación ni reutiliza automáticamente Biblioteca todavía.
+Nuevo panel de producción por unidades: preparación conjunta de borradores, cantidades comunes y personalizadas, continuidad de revisiones y descarga agrupada de pares validados. [Guía de uso](docs/PRODUCCION_MODULO.md). El nuevo modo de escritorio permite generar los borradores seleccionados mediante una cola por API, con límite de peticiones, guardado y pausa. Reutilización automática de Biblioteca pendiente.
+
+La cola de generación conjunta se ha probado con respuestas simuladas, incluidos pausa, reanudación, fallo de proveedor y fallo de persistencia; falta validar con proveedores reales.

@@ -2125,7 +2125,7 @@ function moduleProductionStart(planId=''){
    const status=r.ready?r.ready.items.length+' actividades · portafolio y prueba':r.stats?r.stats.ready+'/'+r.stats.target+' generadas · '+r.stats.approved+'/'+r.stats.target+' aprobadas':r.state==='blocked'?'Revisar versiones anteriores':r.state==='empty'?'Asigna criterios en Programación docente':'Se puede preparar un borrador';
    return '<tr><td><b>'+esc(r.u.title)+'</b><br><span class="muted">'+r.u.criteria.length+' CE · periodo '+esc(r.u.period)+'</span></td><td><b>'+moduleProductionLabels[r.state]+'</b><br><span class="muted">'+esc(status)+'</span>'+(total?'<progress aria-label="Actividades preparadas" value="'+n+'" max="'+total+'" style="width:100%"></progress>':'')+'</td><td><div class="row">'+actions+'</div></td></tr>'
   }).join('');
-  modal('Producción del módulo · Portafolios y pruebas','<div class="notice ok">Un portafolio y una prueba por unidad, con cobertura de todos sus criterios en cada fase activa. No se repiten ni se sustituyen borradores existentes.</div><label>Programación<select id="module-production-plan" onchange="moduleProductionStart(this.value)">'+plans.map(x=>'<option value="'+esc(x.id)+'" '+(p.id===x.id?'selected':'')+'>'+esc(x.moduleName+' · '+x.group+' · '+x.year)+'</option>').join('')+'</select></label><div class="cards">'+[[rows.length,'Unidades'],[ready,'Pares validados'],[active,'Con borrador'],[pending,'Sin preparar']].map(([n,t])=>'<div class="card"><div class="metric">'+n+'</div><div class="muted">'+t+'</div></div>').join('')+'</div>'+(blocked?'<div class="notice">'+blocked+' unidades necesitan revisión curricular o del banco. No se crearán borradores duplicados.</div>':'')+'<div class="row"><button class="primary" '+(!pending?'disabled':'')+' onclick="moduleProductionSetup('+js(p.id)+')">Preparar unidades pendientes</button><button '+(!ready?'disabled':'')+' onclick="moduleProductionExportForm('+js(p.id)+')">Descargar instrumentos validados</button><button onclick="quickNewPlan()">Nueva programación</button></div><div class="tablewrap"><table><thead><tr><th>Unidad</th><th>Estado de producción</th><th>Continuar</th></tr></thead><tbody>'+links+'</tbody></table></div><p class="muted">Preparar crea borradores locales, no hace llamadas de IA. Después genera, revisa y aprueba cada unidad. Los bancos y las ediciones anteriores se conservan.</p><button onclick="$(\'modal\').close()">Cerrar panel</button>')
+  modal('Producción del módulo · Portafolios y pruebas','<div class="notice ok">Un portafolio y una prueba por unidad, con cobertura de todos sus criterios en cada fase activa. No se repiten ni se sustituyen borradores existentes.</div><label>Programación<select id="module-production-plan" onchange="moduleProductionStart(this.value)">'+plans.map(x=>'<option value="'+esc(x.id)+'" '+(p.id===x.id?'selected':'')+'>'+esc(x.moduleName+' · '+x.group+' · '+x.year)+'</option>').join('')+'</select></label><div class="cards">'+[[rows.length,'Unidades'],[ready,'Pares validados'],[active,'Con borrador'],[pending,'Sin preparar']].map(([n,t])=>'<div class="card"><div class="metric">'+n+'</div><div class="muted">'+t+'</div></div>').join('')+'</div>'+(blocked?'<div class="notice">'+blocked+' unidades necesitan revisión curricular o del banco. No se crearán borradores duplicados.</div>':'')+'<div class="row"><button class="primary" '+(!pending?'disabled':'')+' onclick="moduleProductionSetup('+js(p.id)+')">Preparar unidades pendientes</button><button '+(!ready?'disabled':'')+' onclick="moduleProductionExportForm('+js(p.id)+')">Descargar instrumentos validados</button>'+ (window.studioDesktop?.generate?'<button '+(!moduleBatchCandidates(p).length?'disabled':'')+' onclick="moduleBatchForm('+js(p.id)+')">Generar unidades pendientes por IA</button>':'<span class="muted">Para generación conjunta por API utiliza Studio de escritorio.</span>')+'<button onclick="quickNewPlan()">Nueva programación</button></div><div class="tablewrap"><table><thead><tr><th>Unidad</th><th>Estado de producción</th><th>Continuar</th></tr></thead><tbody>'+links+'</tbody></table></div><p class="muted">Preparar crea borradores locales, no hace llamadas de IA. Después genera las unidades mediante la cola de IA de escritorio o los prompts externos, y revisa y aprueba cada unidad. Los bancos y las ediciones anteriores se conservan.</p><button onclick="$(\'modal\').close()">Cerrar panel</button>')
  }catch(e){notify(e.message)}
 }
 function moduleProductionSetup(planId){
@@ -2200,6 +2200,97 @@ async function moduleProductionDownload(planId,revision){
   for(const {pair} of pairs)for(const q of pair)if(!DB.instruments.some(x=>x.packageId===q.packageId))DB.instruments.push(clone(q));
   persist();downloadBlob(safeName(p.moduleName)+'-'+mode+'.zip',blob);notify(pairs.length+' unidades · '+pairs.length*2+' instrumentos preparados.')
  }catch(e){notify(e.message)}finally{quickDownloading=false}
+}
+
+
+
+// Module batch generation. A queue of existing quick-flow drafts; never approves or commits.
+function moduleBatchCandidates(p){
+ return moduleProductionRows(p).filter(r=>!r.ready&&r.draft?.quickFlow&&r.stats.target>r.stats.ready).map(r=>({u:r.u,d:r.draft,stats:r.stats}))
+}
+function moduleBatchPlan(p,ids){
+ if(!p||!planValid(p)||!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length)throw Error('Selecciona borradores distintos de una programación válida.');
+ const byId=new Map(moduleBatchCandidates(p).map(r=>[r.d.id,r]));
+ let pending=0,lots=0;const entries=[];
+ for(const id of ids){
+  const entry=byId.get(id);if(!entry)throw Error('Borrador ya completo, no válido o fuera de esta programación.');
+  const {d,u}=entry;genPlan(d);quickValidateMatrix(d,u);
+  for(const row of d.rows)genRowValid(d,row,p,u);
+  const remaining=entry.stats.target-entry.stats.ready,planned=d.rows.reduce((n,r)=>n+Math.ceil((r.count-r.items.length)/GEN_BATCH),0);
+  pending+=remaining;lots+=planned;entries.push({id,unitId:u.id,title:u.title,remaining,planned});
+ }
+ return {entries,pending,lots,maxCalls:lots*3}
+}
+function moduleBatchForm(planId){
+ try{
+  if(genBusy||wizBusy||quickDownloading)throw Error('Finaliza o pausa la operación actual.');
+  if(!window.studioDesktop?.generate)throw Error('La generación conjunta por API requiere Studio de escritorio. En HTML usa los prompts externos de cada unidad.');
+  const p=planFor(planId),entries=p&&moduleBatchCandidates(p);if(!entries?.length)throw Error('Prepara primero los borradores pendientes.');
+  modal('Generar varias unidades mediante IA','<p>Selecciona los borradores que quieres completar. Se conservan las actividades válidas y las aprobaciones anteriores; las nuevas quedan pendientes de revisión.</p>'+entries.map(({u,d,stats})=>'<label class="pick"><input class="module-batch-pick" type="checkbox" value="'+esc(d.id)+'" checked onchange="moduleBatchEstimate('+js(p.id)+')"> '+esc(u.title)+' · '+(stats.target-stats.ready)+' pendientes de '+stats.target+'</label>').join('')+'<div id="module-batch-estimate" role="status"></div><p class="notice">La aplicación enviará los prompts al proveedor configurado y puede generar costes. Revisa antes las indicaciones y los datos de las unidades. No introduzcas datos personales, documentos reservados ni credenciales en los prompts. Puedes detener la cola después del lote actual.</p><label class="pick"><input id="module-batch-consent" type="checkbox"> Autorizo el envío al proveedor y he revisado los datos de los prompts.</label><div class="row"><button id="module-batch-start" class="primary" onclick="moduleBatchStart('+js(p.id)+','+p.revision+')">Generar selección</button><button onclick="moduleProductionStart('+js(p.id)+')">Volver al módulo</button></div>');
+  moduleBatchEstimate(p.id)
+ }catch(e){notify(e.message)}
+}
+function moduleBatchSelected(){return [...document.querySelectorAll('.module-batch-pick:checked')].map(e=>e.value)}
+function moduleBatchEstimate(planId){
+ const target=$('module-batch-estimate'),btn=$('module-batch-start');
+ if(!target||!btn)return;
+ try{const q=moduleBatchPlan(planFor(planId),moduleBatchSelected());target.textContent=q.entries.length+' unidades · '+q.pending+' actividades pendientes · '+q.lots+' lotes previstos (hasta '+GEN_BATCH+' actividades por lote) · máximo '+q.maxCalls+' peticiones contando reintentos.';btn.disabled=false}
+ catch(e){target.textContent=e.message;btn.disabled=true}
+}
+// Reuse genRunPending and its per-row retry limits. Stop the entire queue on three
+// consecutive requests without any new valid activity. Each draft is saved on activation.
+async function moduleBatchRun(planId,revision,ids,generate,onProgress=()=>{},shouldStop=()=>false,ensureSaved=async()=>{}){
+ const p=planFor(planId);if(!p||p.revision!==revision)throw Error('La programación ha cambiado.');
+ const initial=moduleBatchPlan(p,ids);let calls=0,reason='',empty=0;const results=[];
+ for(const entry of initial.entries){
+  if(shouldStop()){reason='paused';break}
+  const currentPlan=planFor(planId);if(!currentPlan||currentPlan.revision!==revision)throw Error('La programación ha cambiado durante la generación.');
+  const d=genDraftList().find(x=>x.id===entry.id);
+  if(!d||d.planId!==planId||d.unitId!==entry.unitId||d.planRevision!==revision)throw Error('El borrador ha cambiado.');
+  const {u}=genPlan(d);quickValidateMatrix(d,u);for(const r of d.rows)genRowValid(d,r,currentPlan,u);
+  if(genStats(d).ready===genStats(d).target){results.push({id:d.id,remaining:0,calls:0});continue}
+  genActivateDraft(d);await ensureSaved();
+  if(shouldStop()){reason='paused';break}
+  let previous=genStats(d).ready,unitCalls=0,stopEmpty=false;
+  onProgress({calls,current:entry.id,title:entry.title,results:[...results],maxCalls:initial.maxCalls});
+  const result=await genRunPending(d.id,generate,info=>{
+   unitCalls=info.calls;
+   if(info.stats.ready>previous)empty=0;else empty++;
+   previous=info.stats.ready;if(empty>=3)stopEmpty=true;
+   onProgress({calls:calls+unitCalls,current:entry.id,title:entry.title,results:[...results],maxCalls:initial.maxCalls});
+  },()=>shouldStop()||stopEmpty);
+  await ensureSaved();
+  calls+=result.calls;results.push({id:d.id,remaining:result.remaining,calls:result.calls,blockedRows:result.blockedRows});
+  if(shouldStop()){reason='paused';break}
+  if(stopEmpty){reason='no-progress';break}
+ }
+ const remaining=initial.entries.reduce((n,e)=>{const d=genDraftList().find(x=>x.id===e.id);if(!d)throw Error('No se encuentra un borrador de la cola.');const s=genStats(d);return n+s.target-s.ready},0);
+ return {calls,remaining,reason:reason||(remaining?'incomplete':'complete'),results,initial}
+}
+function moduleBatchVisible(){return $('modal').open&&$('modalTitle').textContent.startsWith('Generación conjunta ·')}
+function moduleBatchView(p,ids,info,finished=false,message=''){
+ const byId=new Map(genDraftList().map(d=>[d.id,d])),rows=ids.map(id=>{const d=byId.get(id),u=p.units.find(x=>x.id===d?.unitId),s=d&&genStats(d);return {id,title:u?.title||id,stats:s}});
+ const total=rows.reduce((n,r)=>n+(r.stats?.target||0),0),ready=rows.reduce((n,r)=>n+(r.stats?.ready||0),0),approved=rows.reduce((n,r)=>n+(r.stats?.approved||0),0);
+ modal('Generación conjunta · '+(finished?'Resumen':'En curso'),'<h3>'+esc(p.moduleName)+'</h3><div class="notice" role="status">'+esc(message||(info.title?'Unidad activa: '+info.title:'Preparando cola…'))+'</div><p><b>'+ready+'/'+total+' generadas</b> · '+approved+' aprobadas · '+(ready-approved)+' por revisar · '+info.calls+'/'+info.maxCalls+' peticiones (límite)</p><progress aria-label="Progreso del módulo" value="'+ready+'" max="'+Math.max(1,total)+'" style="width:100%"></progress><div class="tablewrap"><table><thead><tr><th>Unidad</th><th>Generadas</th><th>Aprobadas</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.title)+(r.id===info.current&&!finished?' · en curso':'')+'</td><td>'+(r.stats?r.stats.ready+'/'+r.stats.target:'No disponible')+'</td><td>'+(r.stats?r.stats.approved+'/'+r.stats.target:'—')+'</td></tr>').join('')+'</tbody></table></div>'+(finished?'<div class="row"><button class="primary" onclick="moduleProductionStart('+js(p.id)+')">Volver al módulo y revisar</button><button onclick="backup()">Descargar copia del proyecto</button></div>':'<button onclick="genStop=true;this.disabled=true;this.textContent=\'Pausa solicitada: esperando el lote actual…\'">Pausar después del lote actual</button><p class="muted">Cerrar esta ventana también solicita la pausa. No se aprueba ni publica ninguna actividad automáticamente.</p>'))
+}
+async function moduleBatchStart(planId,revision){
+ if(genBusy||wizBusy||quickDownloading)return;
+ let p,ids,info={calls:0,maxCalls:0},started=false;
+ try{
+  if(!window.studioDesktop?.generate||!desktopReady)throw Error('Abre Studio de escritorio con almacenamiento operativo.');
+  if(!$('module-batch-consent')?.checked)throw Error('Confirma la revisión y el envío al proveedor.');
+  p=planFor(planId);if(!p||p.revision!==revision)throw Error('La programación ha cambiado.');
+  ids=moduleBatchSelected();const q=moduleBatchPlan(p,ids);info.maxCalls=q.maxCalls;
+  if(!confirm('¿Generar '+q.pending+' actividades en '+q.entries.length+' unidades? Máximo '+q.maxCalls+' peticiones incluyendo reintentos. Puede tener coste.'))return;
+  genBusy=true;genStop=false;started=true;moduleBatchView(p,ids,info);
+  const saved=async()=>{await desktopWrite;if(!desktopReady||$('storageStatus').textContent.startsWith('Error de guardado'))throw Error('No se ha podido guardar. Descarga una copia del proyecto antes de continuar.')};
+  const r=await moduleBatchRun(planId,revision,ids,prompt=>window.studioDesktop.generate({prompt}),event=>{info=event;if(moduleBatchVisible())moduleBatchView(p,ids,info)},()=>genStop||!moduleBatchVisible(),saved);
+  info={calls:r.calls,maxCalls:q.maxCalls};
+  const message=r.reason==='no-progress'?'Cola detenida por tres peticiones consecutivas sin actividades válidas. Revisa las incidencias o el proveedor antes de reanudar.':r.reason==='paused'?'Generación pausada. Los lotes válidos permanecen guardados.':r.remaining?'Quedan unidades incompletas: revisa las incidencias antes de continuar.':'Generación terminada. Revisa y aprueba las actividades.';
+  if(moduleBatchVisible())moduleBatchView(p,ids,info,true,message+' Pendientes: '+r.remaining+'.');
+  notify(message)
+ }catch(e){if(started&&moduleBatchVisible())moduleBatchView(p,ids,info,true,e.message);notify(e.message)}
+ finally{if(started){genBusy=false;genStop=false;if(!moduleBatchVisible())render()}}
 }
 
 
