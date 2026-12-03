@@ -240,3 +240,8 @@ Conector en esta rama de desarrollo: [instrucciones](docs/BIBLIOTECA.md). Prueba
 Nuevo panel de producción por unidades: preparación conjunta de borradores, cantidades comunes y personalizadas, continuidad de revisiones y descarga agrupada de pares validados. [Guía de uso](docs/PRODUCCION_MODULO.md). El nuevo modo de escritorio permite generar los borradores seleccionados mediante una cola por API, con límite de peticiones, guardado y pausa. Reutilización automática de Biblioteca pendiente.
 
 La cola de generación conjunta se ha probado con respuestas simuladas, incluidos pausa, reanudación, fallo de proveedor y fallo de persistencia; falta validar con proveedores reales.
+
+
+### Biblioteca en el asistente de unidad
+
+Reutilización guiada de ejercicios públicos autónomos en las fases del portafolio, con validación curricular y de licencia, atribución, revisión previa y control de duplicados. No se reutiliza el catálogo público para la reserva de examen. [Guía y límites](docs/PRODUCCION_MODULO.md#reutilizar-antes-de-generar). Prueba real de red pendiente.
